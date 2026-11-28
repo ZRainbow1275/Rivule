@@ -1,0 +1,171 @@
+[
+  {
+    "scope": "boundary-fixture",
+    "asOfVersion": 7,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "taskVersion": 3,
+        "worker": null,
+        "dependencies": [
+          {
+            "task": "parallel",
+            "state": "submitting"
+          },
+          {
+            "task": "prepared",
+            "state": "submitting"
+          }
+        ]
+      },
+      {
+        "task": "parallel",
+        "state": "submitting",
+        "taskVersion": 7,
+        "worker": "second-demo",
+        "dependencies": []
+      },
+      {
+        "task": "prepared",
+        "state": "submitting",
+        "taskVersion": 5,
+        "worker": "first-demo",
+        "dependencies": []
+      }
+    ],
+    "readback": {
+      "phase": "separate",
+      "confirmed": "accepted",
+      "other": "unknown",
+      "attempts": 2
+    }
+  },
+  {
+    "scope": "boundary-fixture",
+    "asOfVersion": 8,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "taskVersion": 3,
+        "worker": null,
+        "dependencies": [
+          {
+            "task": "parallel",
+            "state": "submitting"
+          },
+          {
+            "task": "prepared",
+            "state": "needs_review"
+          }
+        ]
+      },
+      {
+        "task": "parallel",
+        "state": "submitting",
+        "taskVersion": 7,
+        "worker": "second-demo",
+        "dependencies": []
+      },
+      {
+        "task": "prepared",
+        "state": "needs_review",
+        "taskVersion": 8,
+        "worker": "first-demo",
+        "dependencies": []
+      }
+    ],
+    "readback": {
+      "phase": "expired",
+      "confirmed": "accepted",
+      "other": "unknown",
+      "attempts": 2
+    }
+  },
+  {
+    "scope": "boundary-fixture",
+    "asOfVersion": 8,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "taskVersion": 3,
+        "worker": null,
+        "dependencies": [
+          {
+            "task": "parallel",
+            "state": "submitting"
+          },
+          {
+            "task": "prepared",
+            "state": "needs_review"
+          }
+        ]
+      },
+      {
+        "task": "parallel",
+        "state": "submitting",
+        "taskVersion": 7,
+        "worker": "second-demo",
+        "dependencies": []
+      },
+      {
+        "task": "prepared",
+        "state": "needs_review",
+        "taskVersion": 8,
+        "worker": "first-demo",
+        "dependencies": []
+      }
+    ],
+    "readback": {
+      "phase": "reopened",
+      "confirmed": "accepted",
+      "other": "unknown",
+      "attempts": 2
+    }
+  },
+  {
+    "scope": "boundary-fixture",
+    "asOfVersion": 9,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "taskVersion": 3,
+        "worker": null,
+        "dependencies": [
+          {
+            "task": "parallel",
+            "state": "submitting"
+          },
+          {
+            "task": "prepared",
+            "state": "needs_review"
+          }
+        ]
+      },
+      {
+        "task": "parallel",
+        "state": "submitting",
+        "taskVersion": 7,
+        "worker": "second-demo",
+        "dependencies": []
+      },
+      {
+        "task": "prepared",
+        "state": "needs_review",
+        "taskVersion": 9,
+        "deliveryState": "mock_received",
+        "worker": "first-demo",
+        "dependencies": []
+      }
+    ],
+    "readback": {
+      "phase": "recorded",
+      "confirmed": "accepted",
+      "other": "unknown",
+      "attempts": 2
+    }
+  }
+]

@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','access-lock','lanes'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -127,4 +127,15 @@ A.match(elements.caption.textContent,/不自动重发/);
 matchMergeDependency('cn','有模拟回执 · 待验收');matchMergeDependency('foreign','结果未知 · 不重发');
 check(0,'submitting','submitting','blocked');matchMergeDependency('cn','已登记 · 未发送');matchMergeDependency('foreign','结果未知 · 不重发');
 elements.scenario.onchange({target:{value:'qwen'}});A(closure.hidden);A.equal(closure.children.length,0);
-console.log(JSON.stringify({scenarios:11,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+const receipt=elements['receipt-rail'];A(receipt.hidden);
+elements.scenario.onchange({target:{value:'receipt'}});
+check(0,'submitting','submitting','blocked');
+check(1,'needs_review','submitting','blocked');const expired=elements.clock.textContent.split(' · ')[0];
+check(2,'needs_review','submitting','blocked');A.equal(elements.clock.textContent.split(' · ')[0],expired);
+check(3,'needs_review','submitting','blocked');A.equal(receipt.children[0].children[1].textContent,'已记回原单');
+A.equal(receipt.children[2].children[1].textContent,'2 单');
+A.match(elements.caption.textContent,/继续等待产物验收/);
+matchMergeDependency('cn','回执已入账 · 待人工核对');matchMergeDependency('foreign','结果未知 · 不重发');
+check(2,'needs_review','submitting','blocked');A.equal(receipt.children[0].children[1].textContent,'找到原模拟回执');
+elements.scenario.onchange({target:{value:'qwen'}});A(receipt.hidden);A.equal(receipt.children.length,0);
+console.log(JSON.stringify({scenarios:12,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

@@ -365,3 +365,47 @@ test('late readback records delivery without reviving an expired or uncertain wo
   A.throws(()=>f.claim(name,6),{code:'not_claimable'});
  }finally{f.close();}
 });
+
+test('mock receipt offline board separates readback, expired lease, unknown delivery and acceptance',()=>{
+ const f=setup({withMerge:true});
+ try{
+  f.claim(name,3);f.begin(name,4);
+  f.claim(other,5);f.begin(other,6);
+  const original=f.consume(name);
+  const flaky=f.host('unknown');
+  A.equal(f.consume(other,flaky.j).state,'unknown');
+  const frame=(phase,j,delivery)=>{
+   const b=j.projectAll(scope);
+   const cards=b.cards.map(c=>({
+    task:c.task,state:c.state,taskVersion:c.taskVersion,deliveryState:c.deliveryState,
+    worker:({'worker-prepared':'first-demo','worker-parallel':'second-demo'})[c.worker]??null,
+    dependencies:c.dependencies.map(({task,state})=>({task,state}))
+   }));
+   return {scope,asOfVersion:b.asOfVersion,cards,
+    readback:{phase,confirmed:delivery.state,other:f.read(other,j).state,attempts:f.count()}};
+  };
+  const frames=[frame('separate',f.two.j,original)];
+  f.time(60);
+  A(f.one.j.append({auth:lead,at:60,expectedVersion:7,command:{id:'expire-old',type:'expire',task:name,fence:1}}).committed);
+  frames.push(frame('expired',f.two.j,original));
+  f.two.close();flaky.close();
+  const reopened=f.host('unknown');
+  f.policy(name,{budgetReviewed:false,authorityEpoch:'auth-2'});
+  const same=f.read(name,reopened.j);
+  A.equal(same.receipt,original.receipt);
+  A.throws(()=>record(reopened.j,other,8),{code:'mock_receipt_unconfirmed'});
+  frames.push(frame('reopened',reopened.j,same));
+  A.deepEqual(record(reopened.j,name,8),{recorded:true,duplicate:false,version:9,simulation:true});
+  A.deepEqual(record(f.one.j,name,8),{recorded:false,duplicate:true,version:9,simulation:true});
+  A.deepEqual(reopened.j.outboxAfter(scope,8),[{version:9,phase:'mock_received',task:name}]);
+  f.policy(name,{budgetReviewed:true,authorityEpoch:'auth-2'});
+  A.throws(()=>f.claim(name,9),{code:'not_claimable'});
+  frames.push(frame('recorded',reopened.j,same));
+  A.deepEqual(frames.map(f=>f.asOfVersion),[7,8,8,9]);
+  A.deepEqual(frames.map(f=>f.cards.find(c=>c.task===name).state),['submitting','needs_review','needs_review','needs_review']);
+  A.equal(frames[3].cards.find(c=>c.task===name).deliveryState,'mock_received');
+  A(frames.every(f=>f.readback.attempts===2&&f.readback.other==='unknown'&&f.cards.find(c=>c.task==='merge').state==='blocked'));
+  A(!JSON.stringify(frames).includes(original.receipt));
+  if(process.env.RIVULE_MOCK_RECEIPT_REPLAY==='1')console.log('RIVULE_MOCK_RECEIPT_REPLAY:'+JSON.stringify(frames));
+ }finally{f.close();}
+});

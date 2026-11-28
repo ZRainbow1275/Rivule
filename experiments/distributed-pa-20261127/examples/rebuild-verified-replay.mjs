@@ -10,6 +10,7 @@ for(const [file,pattern,marker,target,count] of [
  ['reviewed-dispatch','reviewed dispatch budget change board replay','RIVULE_REVIEWED_REPLAY','reviewed',5],
  ['reviewed-mock-egress','mock egress offline board','RIVULE_MOCK_EGRESS_REPLAY','egress',4],
  ['reviewed-mock-egress','mock closure offline board','RIVULE_MOCK_CLOSURE_REPLAY','closure',4],
+ ['reviewed-mock-egress','mock receipt offline board','RIVULE_MOCK_RECEIPT_REPLAY','receipt',4],
  ['dispatch-preview','offline seat preview','RIVULE_DISPATCH_PREVIEW','dispatch',4],
  ['settled-delivery','settled offline board','RIVULE_SETTLED_REPLAY','settled',4],
  ['coordinator-catchup','R08 offline revoked view','RIVULE_ACCESS_REPLAY','access',5],
