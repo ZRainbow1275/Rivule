@@ -12,6 +12,7 @@ const check=(step,cn,us,merge)=>{
  A.equal(elements.steps.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
 };
 check(2,'needs_review','leased','blocked');check(3,'needs_review','accepted','blocked');
+matchMergeDependency('foreign','已验收');
 check(4,'reported','accepted','blocked');check(5,'accepted','accepted','ready');
 elements.scenario.onchange({target:{value:'muse'}});
 A.equal(elements.foreign.children.length,2);A(elements.steps.children[5].textContent.includes('验收完成'));
@@ -98,6 +99,13 @@ check(3,'ready','running','blocked');A.equal(reviewed.children[0].children[1].te
 check(4,'submitting','running','blocked');A.equal(reviewed.children[1].children[2].textContent,'模拟派送 1 次');
 check(1,'leased','ready','blocked');A(!reviewed.hidden);
 elements.scenario.onchange({target:{value:'qwen'}});A(reviewed.hidden);A.equal(reviewed.children.length,0);
+function matchMergeDependency(group,expected){
+ const task=elements[group].children[0];
+ const [title,status]=task.children.map(x=>x.textContent);
+ A.equal(status,expected);
+ A(elements.join.children[0].children.some(x=>x.textContent==='前置：'+title+' · '+expected));
+ A.equal(elements.join.children[0].children[1].textContent,'等待前置验收');
+}
 const egress=elements['egress-rail'];A(egress.hidden);
 elements.scenario.onchange({target:{value:'egress'}});
 check(0,'submitting','ready','blocked');A.equal(egress.children[0].children[1].textContent,'已登记');
@@ -106,6 +114,7 @@ A.equal(egress.children[0].children[1].textContent,'发送前拦截');
 check(2,'submitting','submitting','blocked');A.equal(egress.children[2].children[1].textContent,'有模拟回执');
 check(3,'submitting','submitting','blocked');A.equal(egress.children[2].children[2].textContent,'沿用原尝试，仅核回执');
 A.match(elements.caption.textContent,/没有发第二次/);
+matchMergeDependency('cn','已登记 · 未发送');matchMergeDependency('foreign','有模拟回执 · 待验收');
 check(0,'submitting','ready','blocked');A.equal(egress.children[2].children[1].textContent,'未开始');
 elements.scenario.onchange({target:{value:'qwen'}});A(egress.hidden);A.equal(egress.children.length,0);
 const closure=elements['closure-rail'];A(closure.hidden);
@@ -115,5 +124,7 @@ check(1,'ready','submitting','blocked');A.equal(closure.children[0].children[1].
 check(2,'leased','submitting','blocked');A.equal(closure.children[1].children[1].textContent,'已重新领取');
 check(3,'submitting','submitting','blocked');A.equal(closure.children[1].children[1].textContent,'有模拟回执');
 A.match(elements.caption.textContent,/不自动重发/);
+matchMergeDependency('cn','有模拟回执 · 待验收');matchMergeDependency('foreign','结果未知 · 不重发');
+check(0,'submitting','submitting','blocked');matchMergeDependency('cn','已登记 · 未发送');matchMergeDependency('foreign','结果未知 · 不重发');
 elements.scenario.onchange({target:{value:'qwen'}});A(closure.hidden);A.equal(closure.children.length,0);
 console.log(JSON.stringify({scenarios:11,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

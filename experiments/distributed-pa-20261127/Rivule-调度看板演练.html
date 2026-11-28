@@ -612,17 +612,28 @@ function closureRail(sample){
   railTile('新尝试',sample.replacement==='accepted'?'有模拟回执':sample.phase==='fresh'?'已重新领取':'尚未派送','重新核对后以新编号开始','steady'),
   railTile('另一项','结果未知','等待原回执 · 不重发','lag'));
 }
+function visibleTaskStatus(frame,item){
+ if(frame.closure){
+  if(item.task==='parallel')return '结果未知 · 不重发';
+  if(item.task==='prepared'){
+   if(frame.closure.phase==='separate')return '已登记 · 未发送';
+   if(frame.closure.phase==='replaced'&&frame.closure.replacement==='accepted')return '有模拟回执 · 待验收';
+  }
+ }
+ if(frame.egress){
+  if(item.task==='prepared')return '已登记 · 未发送';
+  if(item.task==='parallel'&&frame.egress.second==='accepted')return '有模拟回执 · 待验收';
+ }
+ return cardStatus(item);
+}
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);$('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.label;
  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  for(const id of ['cn','foreign','join'])$(id).replaceChildren();
+ const visibleLabels=new Map(f.cards.map(item=>[item.task,visibleTaskStatus(f,item)]));
  for(const item of f.cards){const a=node('article','');a.className=item.state;
-  a.append(node('h3',track.names[item.task]));const label=f.closure&&item.task==='parallel'?'结果未知 · 不重发':
-   f.closure&&item.task==='prepared'&&f.closure.phase==='separate'?'已登记 · 未发送':
-   f.closure&&item.task==='prepared'&&f.closure.phase==='replaced'?'有模拟回执':
-   f.egress&&item.task==='prepared'?'已登记 · 未发送':
-   f.egress&&item.task==='parallel'&&f.egress.second==='accepted'?'有模拟回执':cardStatus(item);const state=node('span',label);state.className='state';a.append(state);
+  a.append(node('h3',track.names[item.task]));const state=node('span',visibleLabels.get(item.task));state.className='state';a.append(state);
   a.append(node('p',(track.workers[item.worker]||'未分配')+' · 修订 '+item.taskVersion));
-  for(const dep of item.dependencies)a.append(node('p','前置：'+track.names[dep.task]+' · '+statuses[dep.state]));
+  for(const dep of item.dependencies)a.append(node('p','前置：'+track.names[dep.task]+' · '+(visibleLabels.get(dep.task)??statuses[dep.state])));
   $(item.task===track.cn?'cn':item.task===track.merge?'join':'foreign').append(a);
  }}
 $('scenario').onchange=e=>loadTrack(e.target.value);
