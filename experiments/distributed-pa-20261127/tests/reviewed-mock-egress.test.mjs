@@ -10,7 +10,7 @@ const scope='boundary-fixture',name='prepared',alias='selected',other='parallel'
 const lead={scope,subject:'lead',role:'coordinator'};
 const inputDigest='1'.repeat(64);
 const slot=n=>({scope,task:n,alias,fence:1});
-const base=n=>({auth:lead,alias,readable:[n],budgetReviewed:true,canCloseMock:true,authorityEpoch:'auth-1',budgetEpoch:'budget-1',inputDigest,
+const base=n=>({auth:lead,alias,readable:[n],budgetReviewed:true,canCloseMock:true,canRecordMockReceipt:true,authorityEpoch:'auth-1',budgetEpoch:'budget-1',inputDigest,
  profile:{worker:'worker-'+n,provider:'mock-local',lane:'lane-'+n,authorized:true,ready:true,dataRegions:['cn-mainland'],capabilities:['text']}});
 function setup({withMerge=false}={}){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mock-boundary-')),file=join(dir,'synthetic.sqlite');
@@ -303,5 +303,65 @@ test('mock closure offline board contrasts confirmed not sent and unknown respon
   A.deepEqual(frames.map(x=>x.asOfVersion),[7,8,9,10]);
   A(frames.every(x=>x.cards.find(c=>c.task==='merge').state==='blocked'));
   if(process.env.RIVULE_MOCK_CLOSURE_REPLAY==='1')console.log('RIVULE_MOCK_CLOSURE_REPLAY:'+JSON.stringify(frames));
+ }finally{f.close();}
+});
+
+const record=(facade,n,v,input={})=>facade.recordMockReceipt('host',{...slot(n),expectedVersion:v,...input});
+
+test('reopen binds an accepted mock receipt to the original attempt once, but does not unlock merge',()=>{
+ const f=setup({withMerge:true});
+ try{
+  f.claim(name,3);f.begin(name,4);
+  A.throws(()=>record(f.two.j,name,5),{code:'mock_receipt_unconfirmed'});
+  A.throws(()=>record(f.two.j,name,5,{fence:2}),{code:'mock_receipt_unconfirmed'});
+  const accepted=f.consume(name);A.equal(accepted.state,'accepted');
+  f.two.close();const reopened=f.host('unknown');
+  f.policy(name,{budgetReviewed:false,authorityEpoch:'auth-2',budgetEpoch:'budget-2'});
+  const before=reopened.j.projectAll(scope);
+  A.throws(()=>record(reopened.j,name,4),{code:'revision_conflict'});
+  const r=record(reopened.j,name,5,{receipt:'pretend',id:'caller-picked'});
+  A.deepEqual(r,{recorded:true,duplicate:false,version:6,simulation:true});
+  A.deepEqual(record(f.one.j,name,5),{recorded:false,duplicate:true,version:6,simulation:true});
+  A.equal(f.count(),1);A.equal(before.cards.find(x=>x.task===name).state,'submitting');
+  const after=reopened.j.projectAll(scope);
+  A.equal(after.cards.find(x=>x.task===name).state,'running');
+  A.equal(after.cards.find(x=>x.task==='merge').state,'blocked');
+  A.deepEqual(reopened.j.outboxAfter(scope,5),[{version:6,phase:'mock_received',task:name}]);
+  A(!JSON.stringify({r,after}).includes(accepted.receipt));
+ }finally{f.close();}
+});
+
+test('unknown receipt stays isolated; explicit read grants and outbox atomicity hold',()=>{
+ const f=setup();
+ try{
+  const flaky=f.host('unknown');f.claim(name,2);f.begin(name,3,flaky.j);
+  A.equal(f.consume(name,flaky.j).state,'unknown');
+  A.throws(()=>record(f.one.j,name,4),{code:'mock_receipt_unconfirmed'});
+  f.claim(other,4);f.begin(other,5);f.consume(other);
+  f.policy(other,{canRecordMockReceipt:false});
+  A.throws(()=>record(f.two.j,other,6),{code:'mock_record_not_authorized'});
+  f.policy(other,{readable:[name]});
+  A.throws(()=>record(f.two.j,other,6),{code:'not_authorized'});
+  f.policy(other,{});
+  const forged={auth:lead,at:10,expectedVersion:6,mockReceived:true,command:{id:'fake',type:'mock_received',task:other,fence:1,receipt:'pretend'}};
+  A.throws(()=>f.host(null).j.append(forged),{code:'mock_outcome_requires_local_evidence'});
+  f.fault({sql:'INSERT INTO lab_coord_outbox (board, v, phase, task) VALUES (?,?,?,?)',after:true});
+  A.throws(()=>record(f.two.j,other,6),/fixture SQL interrupt/);
+  A.equal(f.project().asOfVersion,6);A.deepEqual(f.two.j.outboxAfter(scope,6),[]);A.equal(f.read(other).state,'accepted');
+  f.fault(null);A.equal(record(f.two.j,other,6).version,7);
+  A.equal(f.project().cards.find(x=>x.task===name).state,'submitting');
+ }finally{f.close();}
+});
+
+test('late readback records delivery without reviving an expired or uncertain worker lease',()=>{
+ const f=setup();
+ try{
+  f.claim(name,2);f.begin(name,3);const r=f.consume(name);
+  f.time(60);A(f.one.j.append({auth:lead,at:60,expectedVersion:4,command:{id:'expire-main',type:'expire',task:name,fence:1}}).committed);
+  A.equal(record(f.one.j,name,5).version,6);
+  const t=f.project().cards.find(x=>x.task===name);
+  A.equal(t.state,'needs_review');A.equal(t.deliveryState,'mock_received');A(!JSON.stringify(t).includes(r.receipt));
+  A.throws(()=>f.closeAttempt(name,6),{code:'mock_not_closable'});
+  A.throws(()=>f.claim(name,6),{code:'not_claimable'});
  }finally{f.close();}
 });

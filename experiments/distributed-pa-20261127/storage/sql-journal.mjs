@@ -44,8 +44,9 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   return {...result,committed:true};
  }
  // A bare journal writer cannot supply the extra review for a pinned lease.
- const append=({review:ignored,mockClose:untrusted,...decision})=>transactionSync(()=>{
+ const append=({review:ignored,mockClose:untrustedClose,mockReceived:untrustedReceipt,...decision})=>transactionSync(()=>{
   const scope=decision.auth?.scope, c=decision.command;
+  if(c?.type==='mock_received')throw new BoardConflict('mock_outcome_requires_local_evidence');
   if(valid(scope)&&valid(c?.task)&&Number.isSafeInteger(c.fence)&&c.fence>0&&
     ['acknowledged','reconcile'].includes(c.type)&&isRegisteredMockEgress(sql,scope,c.task,c.fence))
    throw new BoardConflict('mock_outcome_requires_local_evidence');
@@ -125,6 +126,25 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   if(!result.committed)throw new BoardConflict('mock_closure_corrupt');
   return {...mock.close(slot,row,result.version),duplicate:false,closeVersion:result.version};
  });
+ // Bind only an already accepted local row into its original coordinator
+ // attempt. This is receipt readback, never a new send or artifact acceptance.
+ const recordMockReceipt=(request,input)=>transactionSync(()=>{
+  const {a,slot,row}=mockSlot(request,input,'mock-record');
+  if(a.canRecordMockReceipt!==true)throw new BoardConflict('mock_record_not_authorized');
+  if(row?.state!=='accepted'||typeof row.receipt!=='string')throw new BoardConflict('mock_receipt_unconfirmed');
+  const j=read(slot.scope),begun=j.events[row.begin_v-1];
+  if(begun?.command.type!=='begin'||begun.command.task!==slot.task||begun.command.fence!==slot.fence)
+   throw new BoardConflict('mock_receipt_corrupt');
+  const prior=j.events.find(e=>e.command.type==='mock_received'&&e.command.task===slot.task&&e.command.fence===slot.fence);
+  if(prior){
+   if(prior.subject!==slot.reviewer||prior.command.receipt!==row.receipt)throw new BoardConflict('mock_receipt_corrupt');
+   return {recorded:false,duplicate:true,version:prior.version,simulation:true};
+  }
+  const id=mark('mock-board-readback',[slot.scope,slot.reviewer],[slot.task,slot.fence,row.begin_v]);
+  const result=commit({auth:a.auth,command:{type:'mock_received',id,task:slot.task,fence:slot.fence,receipt:row.receipt},
+   at:mock.clock(),expectedVersion:input.expectedVersion,mockReceived:true},j);
+  return {recorded:result.committed,duplicate:result.duplicate,version:result.version,simulation:true};
+ });
  const project=input=>transactionSync(()=>projectBoard(read(input.scope),input));
  // Host-only complete projection; wrappers must explicitly authorize the
  // board and choose which (if any) readers can receive this snapshot.
@@ -140,5 +160,5 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   return [...sql.exec('SELECT v, phase, task FROM lab_coord_outbox WHERE board=? AND v>? ORDER BY v LIMIT ?',board,after,limit)]
    .map(row=>({version:row.v,phase:row.phase,task:row.task}));
  });
- return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,consumeMockEgress,closeMockEgress});
+ return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,consumeMockEgress,closeMockEgress,recordMockReceipt});
 }
