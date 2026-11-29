@@ -1,13 +1,16 @@
 // Isolated SQL adapter for the coordination experiment. Host provides its own
 // serialized, all-or-nothing transaction implementation. No credentials, body,
 // notifications or network requests are persisted here.
-import {BoardConflict,createJournal,decide,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
+import {createHash} from 'node:crypto';
+import {attemptKey,BoardConflict,createJournal,decide,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
 import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egress.mjs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
 export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
  if(typeof sql?.exec!=='function'||typeof transactionSync!=='function')throw new TypeError('transactional SQL required');
  const resolver=reviewedDispatch?.resolve;
+ const resultResolver=reviewedDispatch?.resolveMockResult;
+ if(resultResolver!==undefined&&typeof resultResolver!=='function')throw new TypeError('host mock result resolver must be a function');
  if(reviewedDispatch!==undefined&&typeof resolver!=='function')throw TypeError('host dispatch resolver required');
  const mark=reviewedDispatch===undefined?null:makeScopedValidator(reviewedDispatch.validatorKey);
  const mock=makeReviewedMockEgress(sql,mark,reviewedDispatch?.mockEgress);
@@ -145,6 +148,36 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
    at:mock.clock(),expectedVersion:input.expectedVersion,mockReceived:true},j);
   return {recorded:result.committed,duplicate:result.duplicate,version:result.version,simulation:true};
  });
+ // Expired mock attempts can return a local artifact for review, not restart
+ // a lease. Only a separately configured host resolver can attest same-store
+ // evidence; request input supplies neither the artifact nor its receipt.
+ const recordMockResult=(request,input)=>transactionSync(()=>{
+  if(!resultResolver)throw new BoardConflict('mock_result_disabled');
+  const {a,slot,row}=mockSlot(request,input,'mock-local-result');
+  if(a.canRecordMockResult!==true)throw new BoardConflict('mock_result_not_authorized');
+  if(row?.state!=='accepted'||typeof row.receipt!=='string')throw new BoardConflict('mock_receipt_unconfirmed');
+  const j=read(slot.scope),begun=j.events[row.begin_v-1];
+  const original=j.events.find(e=>e.version>row.begin_v&&e.command.type==='mock_received'&&e.command.task===slot.task&&e.command.fence===slot.fence);
+  if(!original)throw new BoardConflict('mock_receipt_not_recorded');
+  if(begun?.command.type!=='begin'||begun.command.task!==slot.task||begun.command.fence!==slot.fence||
+    original.subject!==slot.reviewer||original.command.receipt!==row.receipt)throw new BoardConflict('mock_receipt_corrupt');
+  const claim=j.events.slice(0,row.begin_v-1).findLast(e=>e.command.type==='claim'&&e.command.task===slot.task);
+  const route=claim?.meta.route;
+  if(!route||route.worker!==begun.subject||claim.meta.review?.reviewer!==slot.reviewer)throw new BoardConflict('mock_result_corrupt');
+  const proof=resultResolver(request,{scope:slot.scope,task:slot.task,fence:slot.fence,beginVersion:row.begin_v,reviewer:slot.reviewer});
+  if(proof?.scope!==slot.scope||proof.task!==slot.task||proof.fence!==slot.fence||proof.beginVersion!==row.begin_v||
+   proof.receipt!==row.receipt||!(proof.bytes instanceof Uint8Array)||proof.bytes.length===0||proof.bytes.length>1048576)
+   throw new BoardConflict('mock_result_unconfirmed');
+  const artifact=createHash('sha256').update(proof.bytes).digest('hex');
+  const key=attemptKey(slot.scope,slot.task,slot.fence);
+  const id=mark('mock-local-result',[slot.scope,slot.reviewer],[slot.task,slot.fence,row.begin_v]);
+  const attest=createHash('sha256').update(mark('mock-local-artifact',[slot.scope,slot.reviewer],[key,row.begin_v,row.receipt,artifact])).digest('hex');
+  const result=commit({auth:a.auth,command:{type:'reconcile',id,task:slot.task,fence:slot.fence,attestation:attest},
+   attestation:{verified:true,scope:slot.scope,task:slot.task,fence:slot.fence,key,worker:route.worker,provider:route.provider,lane:route.lane,
+    digest:attest,receipt:row.receipt,verdict:'result_verified',artifact},
+   at:mock.clock(),expectedVersion:input.expectedVersion},j);
+  return {recorded:result.committed,duplicate:result.duplicate,version:result.version,simulation:true};
+ });
  const project=input=>transactionSync(()=>projectBoard(read(input.scope),input));
  // Host-only complete projection; wrappers must explicitly authorize the
  // board and choose which (if any) readers can receive this snapshot.
@@ -160,5 +193,5 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   return [...sql.exec('SELECT v, phase, task FROM lab_coord_outbox WHERE board=? AND v>? ORDER BY v LIMIT ?',board,after,limit)]
    .map(row=>({version:row.v,phase:row.phase,task:row.task}));
  });
- return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,consumeMockEgress,closeMockEgress,recordMockReceipt});
+ return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult});
 }

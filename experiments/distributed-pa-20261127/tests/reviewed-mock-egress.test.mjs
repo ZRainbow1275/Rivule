@@ -1,5 +1,6 @@
 import test from 'node:test';
 import A from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -12,9 +13,9 @@ const inputDigest='1'.repeat(64);
 const slot=n=>({scope,task:n,alias,fence:1});
 const base=n=>({auth:lead,alias,readable:[n],budgetReviewed:true,canCloseMock:true,canRecordMockReceipt:true,authorityEpoch:'auth-1',budgetEpoch:'budget-1',inputDigest,
  profile:{worker:'worker-'+n,provider:'mock-local',lane:'lane-'+n,authorized:true,ready:true,dataRegions:['cn-mainland'],capabilities:['text']}});
-function setup({withMerge=false}={}){
+function setup({withMerge=false,withResult=false}={}){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mock-boundary-')),file=join(dir,'synthetic.sqlite');
- const connections=[];let now=10, fault=null;
+ const connections=[];let now=10, fault=null, resultReads=0;
  function host(outcome){
   const db=new DatabaseSync(file);connections.push(db);
   let close=false;
@@ -38,6 +39,11 @@ function setup({withMerge=false}={}){
      if(a&&request==='viewer')a.auth.subject='alternate';
      return a;
     },
+    ...(withResult?{resolveMockResult(request,{task}){
+     A(db.isTransaction);resultReads++;
+     const x=db.prepare('SELECT fields,body FROM fixture_local_artifact WHERE task=?').get(task);
+     return x?{...JSON.parse(x.fields),bytes:x.body}:null;
+    }}:{}),
     ...(outcome===null?{}:{mockEgress:{clock:()=>{A(db.isTransaction);return now;},outcome}})
    }
   });
@@ -45,6 +51,7 @@ function setup({withMerge=false}={}){
  }
  const one=host('accepted'),two=host('accepted');one.j.prepare();
  one.db.exec('CREATE TABLE fixture_policy(task TEXT PRIMARY KEY,body TEXT)');
+ if(withResult)one.db.exec('CREATE TABLE fixture_local_artifact(task TEXT PRIMARY KEY, fields TEXT, body BLOB)');
  for(const n of [name,other]){
   one.db.prepare('INSERT INTO fixture_policy VALUES (?,?)').run(n,JSON.stringify(base(n)));
   const version=n===name?0:1;
@@ -63,7 +70,8 @@ function setup({withMerge=false}={}){
  const count=()=>one.db.prepare('SELECT COUNT(*) AS n FROM lab_coord_mock_egress').get().n;
  const visible=withMerge?[name,other,'merge']:[name,other];
  const project=()=>two.j.project({scope,selected:visible,readable:visible});
- return {one,two,host,policy,claim,begin,read,consume,closeAttempt,count,project,time:n=>{now=n;},
+ const setArtifact=(n,fields,bytes)=>one.db.prepare('INSERT OR REPLACE INTO fixture_local_artifact VALUES (?,?,?)').run(n,JSON.stringify(fields),bytes);
+ return {one,two,host,policy,claim,begin,read,consume,closeAttempt,count,project,setArtifact,resultReads:()=>resultReads,time:n=>{now=n;},
   fault:f=>{fault=f;},close(){for(const db of connections)db.close();rmSync(dir,{recursive:true,force:true});}};
 }
 const pending={state:'pending',receipt:null,simulation:true};
@@ -408,4 +416,69 @@ test('mock receipt offline board separates readback, expired lease, unknown deli
   A(!JSON.stringify(frames).includes(original.receipt));
   if(process.env.RIVULE_MOCK_RECEIPT_REPLAY==='1')console.log('RIVULE_MOCK_RECEIPT_REPLAY:'+JSON.stringify(frames));
  }finally{f.close();}
+});
+
+test('expired mock result reads only trusted local bytes for the original attempt; report and acceptance stay separate',()=>{
+ const f=setup({withMerge:true,withResult:true});
+ try{
+  f.claim(name,3);f.begin(name,4);const rec=f.consume(name);
+  f.claim(other,5);f.begin(other,6);const flaky=f.host('unknown');
+  A.equal(f.consume(other,flaky.j).state,'unknown');
+  f.time(70);
+  A(f.one.j.append({auth:lead,at:70,expectedVersion:7,command:{id:'expire-original',type:'expire',task:name,fence:1}}).committed);
+  f.two.close();const cold=f.host('unknown');
+  const bytes=Buffer.from('Synthetic public summary, from the original attempt.');
+  const artifact=createHash('sha256').update(bytes).digest('hex');
+  const proof={scope,task:name,fence:1,beginVersion:5,receipt:rec.receipt};
+  f.policy(name,{canRecordMockResult:true,budgetReviewed:false,authorityEpoch:'auth-2'});
+  f.policy(other,{canRecordMockResult:true});
+  const save=(n,version,extra={})=>cold.j.recordMockResult('host',{...slot(n),expectedVersion:version,...extra});
+  const accept=(v,a)=>cold.j.append({auth:lead,at:70,expectedVersion:v,command:{id:'accept-original',type:'accept',fence:1,task:name,artifact:a}});
+  A.throws(()=>save(other,8),{code:'mock_receipt_unconfirmed'});
+  A.throws(()=>save(name,8),{code:'mock_receipt_not_recorded'});
+  A.equal(f.resultReads(),0);
+  A.equal(record(cold.j,name,8).version,9);
+  A.throws(()=>save(name,9,{artifact,bytes,receipt:rec.receipt}),{code:'mock_result_unconfirmed'});
+  A.throws(()=>accept(9,artifact),{code:'artifact_mismatch'});
+  for(const x of [{scope:'elsewhere'},{task:other},{fence:2},{beginVersion:7},{receipt:'wrong-receipt'}]){
+   f.setArtifact(name,{...proof,...x},bytes);
+   A.throws(()=>save(name,9),{code:'mock_result_unconfirmed'});
+  }
+  for(const invalid of [Buffer.alloc(0),Buffer.alloc(1048577)]){
+   f.setArtifact(name,proof,invalid);A.throws(()=>save(name,9),{code:'mock_result_unconfirmed'});
+  }
+  f.setArtifact(name,proof,bytes);
+  f.policy(name,{budgetReviewed:false,canRecordMockResult:false});
+  const reads=f.resultReads();A.throws(()=>save(name,9),{code:'mock_result_not_authorized'});
+  A.equal(f.resultReads(),reads);
+  f.policy(name,{budgetReviewed:false,canRecordMockResult:true});
+  A.throws(()=>save(name,8),{code:'revision_conflict'});
+  f.fault({sql:'INSERT INTO lab_coord_outbox (board, v, phase, task) VALUES (?,?,?,?)',after:true});
+  A.throws(()=>save(name,9),/fixture SQL interrupt/);
+  A.equal(cold.j.projectAll(scope).asOfVersion,9);A.deepEqual(cold.j.outboxAfter(scope,9),[]);
+  f.fault(null);
+  A.deepEqual(save(name,9),{recorded:true,duplicate:false,version:10,simulation:true});
+  A.deepEqual(save(name,9),{recorded:false,duplicate:true,version:10,simulation:true});
+  f.setArtifact(name,proof,Buffer.from('changed'));
+  A.throws(()=>save(name,10),{code:'idempotency_conflict'});
+  A.throws(()=>accept(10,'0'.repeat(64)),{code:'artifact_mismatch'});
+  const board=cold.j.projectAll(scope);
+  A.equal(board.cards.find(x=>x.task===name).state,'reported');
+  A.equal(board.cards.find(x=>x.task===other).state,'submitting');
+  A.equal(board.cards.find(x=>x.task==='merge').state,'blocked');
+  A(!JSON.stringify(board).includes(bytes.toString()));
+  A(!JSON.stringify(board).includes(rec.receipt));
+  f.setArtifact(name,proof,bytes);
+  A.equal(accept(10,artifact).version,11);
+  const final=cold.j.projectAll(scope);
+  A.equal(final.cards.find(x=>x.task===name).state,'accepted');
+  A.equal(final.cards.find(x=>x.task==='merge').state,'blocked');
+  A.equal(f.count(),2);A.equal(f.read(other,cold.j).state,'unknown');
+ }finally{f.close();}
+});
+
+test('mock artifact result seam is explicitly off by default',()=>{
+ const f=setup();
+ try{A.throws(()=>f.one.j.recordMockResult('host',{...slot(name),expectedVersion:2}),{code:'mock_result_disabled'});}
+ finally{f.close();}
 });
