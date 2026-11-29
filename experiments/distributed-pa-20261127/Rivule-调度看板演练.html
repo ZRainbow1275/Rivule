@@ -7,6 +7,12 @@
 select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin:12px 0 2px}label{font-size:14px;color:var(--muted);margin-right:6px}select:focus-visible,button:focus-visible{outline:2px solid var(--warn);outline-offset:3px}
 .sync-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.sync-rail[hidden],.grid[hidden],#wiro-arena[hidden]{display:none}#access-lock{background:#20342d;border:1px solid var(--line);border-radius:12px;color:var(--muted);padding:14px}.sync-tile{min-width:0;padding:9px 10px;background:#20342d;border:1px solid var(--line);border-radius:10px}.sync-tile strong,.sync-tile small{display:block;overflow-wrap:anywhere}.sync-tile[data-kind=lag] strong{color:var(--warn)}.sync-tile[data-kind=steady] strong{color:var(--mint)}
 @media(max-width:680px){main{padding-top:25px}.board{padding:12px}.grid{grid-template-columns:1fr}.step{grid-template-columns:repeat(3,1fr)}}
+/* Keep the four evidence states even and the compact cards big enough for labels. */
+.board:has(#zero-arena:not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:540px){
+ .board:has(#zero-arena:not([hidden])) #steps,#zero-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #zero-rail>.sync-tile:last-child{grid-column:1/-1}
+}
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
 <section class="board"><header><div><h2>调度回放</h2><small id="clock"></small></div><span class="place">模拟数据 · 无联网</span></header>
