@@ -1,0 +1,27 @@
+[
+  {
+    "phase": "duplicate",
+    "decision": "in_progress",
+    "readRequests": 1
+  },
+  {
+    "phase": "platform",
+    "decision": "non_work_turn",
+    "readRequests": 0
+  },
+  {
+    "phase": "neighbor",
+    "decision": "awaiting_artifact",
+    "readRequests": 0
+  },
+  {
+    "phase": "disagree",
+    "decision": "readback_not_settled",
+    "readRequests": 0
+  },
+  {
+    "phase": "original",
+    "decision": "awaiting_coordinator_review",
+    "readRequests": 0
+  }
+]

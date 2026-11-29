@@ -74,3 +74,30 @@ test('progress note, background result with different GUID and wrong frame canno
     assert.equal(classify(fixture({response})).state,'awaiting_artifact');
   }
 });
+
+test('Wiro offline evidence replay exports decisions only; no acceptance or dispatch', () => {
+  const running=fixture({status:'agent_output'});
+  const report={messageguid:running.original.messageGuid,status:'agent_end',response:'forged result'};
+  const events=[report,report,{...report,messageguid:otherGuid}];
+  const requested=new Set(events.filter(event=>wake({...running,event}).state==='request_bound_readback')
+    .map(event=>event.messageguid));
+  const separate=fixture({response:'I will send the results later.'});
+  separate.reads.history.data.messages.push({...fixture().reads.history.data.messages[0],
+    guid:otherGuid,uuid:'system',agenttoken:null});
+  const mismatch=fixture();
+  mismatch.reads.history.data.messages[0].response='one reader still has another response';
+  const frames=[
+    {phase:'duplicate',decision:classify(running).state,readRequests:requested.size},
+    {phase:'platform',decision:classify(fixture({type:'setup_result',token:null})).state,readRequests:0},
+    {phase:'neighbor',decision:classify(separate).state,readRequests:0},
+    {phase:'disagree',decision:classify(mismatch).state,readRequests:0},
+    {phase:'original',decision:classify(fixture()).state,readRequests:0},
+  ];
+  assert.deepEqual(frames.map(f=>f.decision),['in_progress','non_work_turn','awaiting_artifact',
+    'readback_not_settled','awaiting_coordinator_review']);
+  assert.equal(requested.size,1);
+  for(const f of frames) assert.deepEqual(Object.keys(f),['phase','decision','readRequests']);
+  const serialized=JSON.stringify(frames);
+  assert.doesNotMatch(serialized,/[a-f0-9]{32}|testToken|synthetic only|artifactDigest|only-this-session|forged|fixture-owner|test artifact/);
+  if(process.env.RIVULE_WIRO_REPLAY==='1')console.log('RIVULE_WIRO_REPLAY:'+serialized);
+});

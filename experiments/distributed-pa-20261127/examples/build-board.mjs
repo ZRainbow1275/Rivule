@@ -6,7 +6,17 @@ const replayCode=(name,file,scope,count)=>{
  if(replay.length!==count||replay.some(f=>f.scope!==scope||(file==='access'&&f.access.a.version===null?f.cards.length!==0:f.cards.length!==3)))throw Error('verified replay absent');
  return 'const '+name+'='+JSON.stringify(replay).replaceAll('<','\\u003c')+';\n';
 };
-const code=replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const wiro=JSON.parse(get('./verified-wiro-replay.json'));
+const wiroCases=[
+ ['duplicate','in_progress',1],['platform','non_work_turn',0],['neighbor','awaiting_artifact',0],
+ ['disagree','readback_not_settled',0],['original','awaiting_coordinator_review',0]
+];
+if(wiro.length!==wiroCases.length||wiro.some((f,i)=>
+ Object.keys(f).sort().join(',')!=='decision,phase,readRequests'||
+ JSON.stringify([f.phase,f.decision,f.readRequests])!==JSON.stringify(wiroCases[i])))
+ throw Error('Wiro replay must contain only verified decisions and counts');
+const wiroCode='const verifiedWiroReplay='+JSON.stringify(wiro)+';\n';
+const code=wiroCode+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

@@ -5,7 +5,7 @@
 :root{color-scheme:dark;--bg:#101c1b;--paper:#172b28;--line:#395048;--mint:#b7dfad;--ink:#e9efe1;--muted:#acc1b3;--warn:#ffc479;--haze:#d1c8f0}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#283d28 0,transparent 38%),var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{width:min(1020px,92vw);margin:auto;padding:43px 0 55px}h1,h2,p{margin:0}header p{margin-top:9px;color:var(--muted)}h1{font-size:clamp(32px,6vw,60px);line-height:1.1;letter-spacing:-.055em}h1 span{color:var(--mint)}.kicker{font-size:13px;color:var(--mint);letter-spacing:.17em;margin-bottom:12px}small{color:var(--muted)}.board{margin-top:20px;padding:22px;border:1px solid var(--line);border-radius:22px;background:rgba(23,43,40,.86)}.board>header{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}.step{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:17px 0}.step button{border:1px solid var(--line);background:#203630;color:var(--ink);font:inherit;font-size:13px;border-radius:10px;min-height:43px;cursor:pointer}.step button[aria-pressed=true]{background:var(--mint);color:#162820;font-weight:750;border-color:var(--mint)}button:focus-visible{outline:3px solid var(--warn);outline-offset:3px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:17px 0}.lane{padding:13px;border:1px solid var(--line);border-radius:16px;background:#1b2c27;min-width:0}.lane h2{font-size:14px;color:var(--muted);margin-bottom:9px}.lane article{min-height:118px;border-radius:12px;background:#233931;border:1px solid #557365;padding:10px;margin:6px 0}.lane article h3{margin:0 0 4px;font-size:16px}.lane article p{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.state{display:inline-block;border-radius:25px;background:#354e40;color:var(--mint);padding:2px 9px;font-size:12px;margin:3px 0}.needs_review .state{background:#50402a;color:var(--warn)}.blocked .state,.reported .state{background:#40394c;color:var(--haze)}.footer{color:var(--muted);font-size:13px;padding-top:7px}.note{min-height:52px;color:var(--ink)}.place{color:var(--mint);border:1px solid #4a6351;padding:2px 7px;border-radius:7px;white-space:nowrap;font-size:12px}
 select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin:12px 0 2px}label{font-size:14px;color:var(--muted);margin-right:6px}select:focus-visible,button:focus-visible{outline:2px solid var(--warn);outline-offset:3px}
-.sync-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.sync-rail[hidden],.grid[hidden]{display:none}#access-lock{background:#20342d;border:1px solid var(--line);border-radius:12px;color:var(--muted);padding:14px}.sync-tile{min-width:0;padding:9px 10px;background:#20342d;border:1px solid var(--line);border-radius:10px}.sync-tile strong,.sync-tile small{display:block;overflow-wrap:anywhere}.sync-tile[data-kind=lag] strong{color:var(--warn)}.sync-tile[data-kind=steady] strong{color:var(--mint)}
+.sync-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.sync-rail[hidden],.grid[hidden],#wiro-arena[hidden]{display:none}#access-lock{background:#20342d;border:1px solid var(--line);border-radius:12px;color:var(--muted);padding:14px}.sync-tile{min-width:0;padding:9px 10px;background:#20342d;border:1px solid var(--line);border-radius:10px}.sync-tile strong,.sync-tile small{display:block;overflow-wrap:anywhere}.sync-tile[data-kind=lag] strong{color:var(--warn)}.sync-tile[data-kind=steady] strong{color:var(--mint)}
 @media(max-width:680px){main{padding-top:25px}.board{padding:12px}.grid{grid-template-columns:1fr}.step{grid-template-columns:repeat(3,1fr)}}
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -23,6 +23,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="receipt">重启只找回原单回执</option>
 <option value="settled">迟到的失败回包</option>
 <option value="skill">MCP 工具变更，旧批准暂停</option>
+<option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
 <nav id="steps" class="step" aria-label="回放步骤"></nav><p id="caption" class="note" aria-live="polite"></p>
@@ -36,6 +37,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="dispatch-rail" class="sync-rail" hidden aria-label="派工前核对席位"></div>
 <div id="settled-rail" class="sync-rail" hidden aria-label="回包与交付状态"></div>
 <div id="skill-rail" class="sync-rail" hidden aria-label="本地工具的审核与执行状态"></div>
+<section id="wiro-arena" hidden><h2>原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
 <p class="footer">回放使用本地测试记录。示例席位和批准不调用外部服务，也不会改动线上 Rivule。</p>
 </section></main>
@@ -90,6 +92,7 @@ const tracks={
   names:{'registry-summary':'统计示例入口',peer:'独立任务',merge:'合稿'},
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 工具与 Skill','独立任务'],defaultStep:0},
+ wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
   names:{'cn-notes':'国内原件核对','overseas-a':'国际材料原文 A','overseas-b':'国际材料原文 B',editorial:'两份公开材料合稿'},
@@ -102,6 +105,7 @@ function node(tag,text){const e=document.createElement(tag);e.textContent=text;r
 function loadTrack(key){
  track=tracks[key]??tracks.qwen;
  buttons=track.labels.map((s,i)=>{const b=node('button',String(i+1)+' · '+s);b.type='button';b.onclick=()=>render(i);return b});
+ $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
  const [first,second]=track.headings??['境内独立','海外公共材料'];
  $('first-heading').textContent=first;$('second-heading').textContent=second;
  $('steps').replaceChildren(...buttons);render(track.defaultStep??2);
@@ -267,8 +271,26 @@ function visibleTaskStatus(frame,item){
  }
  return cardStatus(item);
 }
-function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);$('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.label;
- buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+const wiroCopy={
+ duplicate:['两条重复通知，另有一条不属于原单','原单仍在执行','只核对原单，不按通知结单。'],
+ platform:['平台已回复','平台代答，不是 Agent 交稿','继续等原单，不把代答当产物。'],
+ neighbor:['同一会话另一单有产物','原单仍无产物','产物跟着原单走，不按收到先后认领。'],
+ disagree:['两处读回不一致','先等证据对齐','继续核对，不猜哪边正确。'],
+ original:['原单两处读回一致','核到原单产物','提交给主 Agent 验收。'],
+};
+function renderWiro(f,i){
+ const [signal,proof,next]=wiroCopy[f.phase],candidate=f.decision==='awaiting_coordinator_review';
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='五个独立证据样例 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=next;
+ $('wiro-rail').replaceChildren(
+  railTile('收到的信号',signal,f.readRequests?'合并为 '+f.readRequests+' 次原单核查':'查看当次模拟读回','steady'),
+  railTile('原单核查',proof,candidate?'待验收':'未交稿',candidate?'steady':'lag'),
+  railTile('合稿状态','仍锁定',candidate?'等主 Agent 验收':'无可验收的原单产物','lag'));
+}
+function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ if(track.evidenceOnly){renderWiro(f,i);return;}
+ $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.label;
  for(const id of ['cn','foreign','join'])$(id).replaceChildren();
  const visibleLabels=new Map(f.cards.map(item=>[item.task,visibleTaskStatus(f,item)]));
  for(const item of f.cards){const a=node('article','');a.className=item.state;
