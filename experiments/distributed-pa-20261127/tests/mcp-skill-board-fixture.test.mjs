@@ -10,7 +10,7 @@ const req={request:'lab-main',recipe,inputs:{region:'cn'},declaration:labMcpDecl
 function fixture(t,inp=inputDigest){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mcp-board-')),dbs=[];
  t.after(()=>{dbs.forEach(db=>db.close());rmSync(dir,{force:true,recursive:true})});
- let approval=null,epoch='policy-v1',abort=false,rights=['skill:fixture:propose','skill:fixture:run'];
+ let approval=null,epoch='policy-v1',abort=false,rights=['skill:fixture:propose','skill:fixture:run','skill:fixture:accept'];
  const open=()=>{
   const db=new DatabaseSync(join(dir,'lab.sqlite'));dbs.push(db);db.exec('PRAGMA busy_timeout=5000');
   const sql={exec:(q,...a)=>q.startsWith('SELECT')?db.prepare(q).all(...a):(a.length?db.prepare(q).run(...a):db.exec(q),[])};
@@ -62,8 +62,10 @@ test('MCP offline board replay uses actual approval and canonical review while s
  A.equal(card(cold).state,'reported');A.equal(card(cold,'merge').state,'blocked');
  snap(cold,out,'原审核版本执行一次。示例结果是 2 条，正等主 Agent 验收。');
  A.equal(run(h,approved).reason,'board_changed');
- A.throws(()=>cold.put('accept',{fence:1,artifact:'0'.repeat(64)},14),/artifact_mismatch/);
- cold.put('accept',{fence:1,artifact:out.artifact},14);
+ const bits={fence:1,reportVersion:7,expectedVersion:7};
+ const exact=cold.bridge.readArtifact(req.request,bits);A.equal(exact.artifact,out.artifact);
+ A.equal(cold.bridge.acceptArtifact(req.request,{...bits,seenArtifact:'0'.repeat(64)}).reason,'artifact_review_changed');
+ A.deepEqual(cold.bridge.acceptArtifact(req.request,{...bits,seenArtifact:out.artifact}),{phase:'accepted',version:8,duplicate:false});
  A.equal(card(cold,'merge').state,'ready');
  snap(cold,{phase:'accepted',output:out.output},'主 Agent 验收本次结果，后续合稿解锁。');
  const serialized=JSON.stringify(frames);
@@ -86,4 +88,78 @@ test('revocation, revision conflict, wrong card input and aborted transaction le
  A.equal(mismatch.h.count(),0);A.equal(mismatch.h.board.outboxAfter(scope).length,4);
  A.equal(run(cold,approved).phase,'result_for_review');A.equal(h.count(),1);A.equal(outbox(),7);
  A.equal(run(h,approved,{expectedVersion:7}).reason,'board_changed');
+});
+
+test('after cold open, replacement bytes and an unrelated invocation do not authorize merge',t=>{
+ const f=fixture(t),h=f.h,out=run(h,f.approve());
+ const read=f.open(),sel={fence:1,reportVersion:7,expectedVersion:7,seenArtifact:out.artifact};
+ const patch=read.db.prepare('UPDATE lab_mcp_artifact_v1 SET bytes=?');
+ patch.run(Buffer.from('{"count":3}'));
+ for(const meth of ['readArtifact','acceptArtifact'])
+  A.equal(read.bridge[meth](req.request,sel).reason,'artifact_unverified');
+ A.equal(card(read,'merge').state,'blocked');
+ patch.run(Buffer.from('{"count":2}'));
+ const original=read.db.prepare('SELECT invocation FROM lab_mcp_artifact_v1').get().invocation;
+ const patchInvocation=read.db.prepare('UPDATE lab_mcp_artifact_v1 SET invocation=?');
+ const forged='other-synthetic-invocation';
+ read.db.prepare('INSERT INTO lab_mcp_skill_once_v1 (approvalKey,invocation,receipt) VALUES (?,?,?)').run('separate-fixture-key',forged,'unrelated-receipt');
+ patchInvocation.run(forged);
+ A.equal(read.bridge.acceptArtifact(req.request,sel).reason,'artifact_unverified');
+ patchInvocation.run(original);
+ A.equal(read.bridge.readArtifact(req.request,{...sel,reportVersion:6}).reason,'artifact_unverified');
+ A.equal(read.bridge.readArtifact('other-request',sel).reason,'review_binding_required');
+ f.epoch('policy-replaced');
+ A.equal(read.bridge.acceptArtifact(req.request,sel).reason,'artifact_unverified');
+ f.epoch('policy-v1');
+ f.rights(['skill:fixture:run','skill:fixture:propose']);
+ A.equal(read.bridge.acceptArtifact(req.request,sel).reason,'review_binding_required');
+ f.rights(['skill:fixture:accept']); // review does not re-enable execution
+ A.equal(read.bridge.readArtifact(req.request,sel).phase,'artifact_ready_for_review');
+ A.equal(read.bridge.acceptArtifact(req.request,sel).phase,'accepted');
+ A.equal(card(read,'merge').state,'ready');
+});
+test('acceptance is fenced by the latest board revision and only retries its original commit',t=>{
+ const f=fixture(t),h=f.h,out=run(h,f.approve()),read=f.open();
+ const sel={fence:1,reportVersion:7,expectedVersion:7,seenArtifact:out.artifact};
+ A.equal(read.bridge.readArtifact(req.request,sel).version,7);
+ read.put('add',{requires:[],capability,allowedRegions:['cn-mainland'],inputDigest},13,subject,'coordinator','another-peer');
+ A.equal(h.bridge.acceptArtifact(req.request,sel).reason,'board_changed');
+ const updated={...sel,expectedVersion:8};
+ f.abort(true);A.throws(()=>read.bridge.acceptArtifact(req.request,updated),/abort/);f.abort(false);
+ A.equal(card(h,'merge').state,'blocked');
+ const n=()=>h.board.outboxAfter(scope).filter(e=>e.phase==='accept').length;
+ A.equal(n(),0);
+ A.deepEqual(read.bridge.acceptArtifact(req.request,updated),{phase:'accepted',version:9,duplicate:false});
+ A.deepEqual(f.open().bridge.acceptArtifact(req.request,updated),{phase:'accepted',version:9,duplicate:true});
+ A.equal(n(),1);A.equal(h.count(),1);
+ A.equal(card(h,'merge').state,'ready');
+});
+test('without artifact row, hash-only old report stays unverified after upgrade',t=>{
+ const f=fixture(t),h=f.h,out=run(h,f.approve());
+ h.db.exec('DELETE FROM lab_mcp_artifact_v1');
+ A.equal(f.open().bridge.readArtifact(req.request,{fence:1,reportVersion:7}).reason,'artifact_unverified');
+ A.equal(card(h,'merge').state,'blocked');
+});
+test('post-run declaration changes cannot re-run or change the original result',t=>{
+ const f=fixture(t),out=run(f.h,f.approve()),c=f.open();
+ const adapted={...req,declaration:{...req.declaration,tool:{...req.declaration.tool,
+  outputSchema:{...req.declaration.tool.outputSchema,additionalProperties:true}}}};
+ A.equal(c.bridge.inspect(adapted).phase,'discovery_only');
+ A.equal(c.bridge.propose(adapted).reason,'tool_review_required');
+ const target={fence:1,reportVersion:7,expectedVersion:7};
+ A.deepEqual(c.bridge.readArtifact(req.request,target).output,{count:2});
+ A.equal(c.bridge.acceptArtifact(req.request,{...target,seenArtifact:out.artifact}).phase,'accepted');
+ A.equal(c.count(),1);
+});
+test('failure to store exact bytes rolls back original spend, board events and outbox',t=>{
+ const f=fixture(t),h=f.h,approval=f.approve();
+ h.db.exec("CREATE TRIGGER fail_artifact BEFORE INSERT ON lab_mcp_artifact_v1 BEGIN SELECT RAISE(ABORT, 'fixture artifact failure'); END;");
+ A.throws(()=>run(h,approval),/fixture artifact failure/);
+ A.equal(h.count(),0);A.equal(h.view().asOfVersion,4);
+ A.equal(h.board.outboxAfter(scope).length,4);
+ A.equal(h.db.prepare('SELECT COUNT(*) n FROM lab_mcp_artifact_v1').get().n,0);
+ h.db.exec('DROP TRIGGER fail_artifact');
+ const c=f.open(),out=run(c,approval);
+ A.equal(out.phase,'result_for_review');A.equal(h.count(),1);
+ A.equal(c.bridge.readArtifact(req.request,{fence:1,reportVersion:7}).artifact,out.artifact);
 });
