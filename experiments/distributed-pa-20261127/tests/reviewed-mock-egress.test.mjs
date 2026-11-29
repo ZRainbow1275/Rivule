@@ -427,6 +427,15 @@ test('expired mock result reads only trusted local bytes for the original attemp
   f.time(70);
   A(f.one.j.append({auth:lead,at:70,expectedVersion:7,command:{id:'expire-original',type:'expire',task:name,fence:1}}).committed);
   f.two.close();const cold=f.host('unknown');
+  const capture=(phase,j)=>{
+   const b=j.projectAll(scope);
+   return {scope,asOfVersion:b.asOfVersion,cards:b.cards.map(c=>({
+    task:c.task,state:c.state,taskVersion:c.taskVersion,
+    worker:({'worker-prepared':'first-demo','worker-parallel':'second-demo'})[c.worker]??null,
+    dependencies:c.dependencies.map(({task,state})=>({task,state}))
+   })),artifactReview:{phase,attempts:f.count(),other:f.read(other,j).state}};
+  };
+  const frames=[];
   const bytes=Buffer.from('Synthetic public summary, from the original attempt.');
   const artifact=createHash('sha256').update(bytes).digest('hex');
   const proof={scope,task:name,fence:1,beginVersion:5,receipt:rec.receipt};
@@ -440,6 +449,7 @@ test('expired mock result reads only trusted local bytes for the original attemp
   A.equal(record(cold.j,name,8).version,9);
   A.throws(()=>save(name,9,{artifact,bytes,receipt:rec.receipt}),{code:'mock_result_unconfirmed'});
   A.throws(()=>accept(9,artifact),{code:'artifact_mismatch'});
+  frames.push(capture('receipt',cold.j));
   for(const x of [{scope:'elsewhere'},{task:other},{fence:2},{beginVersion:7},{receipt:'wrong-receipt'}]){
    f.setArtifact(name,{...proof,...x},bytes);
    A.throws(()=>save(name,9),{code:'mock_result_unconfirmed'});
@@ -468,12 +478,24 @@ test('expired mock result reads only trusted local bytes for the original attemp
   A.equal(board.cards.find(x=>x.task==='merge').state,'blocked');
   A(!JSON.stringify(board).includes(bytes.toString()));
   A(!JSON.stringify(board).includes(rec.receipt));
+  frames.push(capture('reported',cold.j));
   f.setArtifact(name,proof,bytes);
   A.equal(accept(10,artifact).version,11);
   const final=cold.j.projectAll(scope);
   A.equal(final.cards.find(x=>x.task===name).state,'accepted');
   A.equal(final.cards.find(x=>x.task==='merge').state,'blocked');
   A.equal(f.count(),2);A.equal(f.read(other,cold.j).state,'unknown');
+  frames.push(capture('accepted',cold.j));
+  cold.close();
+  const reopened=f.host('unknown');
+  A.deepEqual(reopened.j.recordMockResult('host',{...slot(name),expectedVersion:9}),{recorded:false,duplicate:true,version:10,simulation:true});
+  A.deepEqual(reopened.j.outboxAfter(scope,11),[]);
+  frames.push(capture('replayed',reopened.j));
+  A.deepEqual(frames.map(x=>x.asOfVersion),[9,10,11,11]);
+  A(frames.every(x=>x.artifactReview.other==='unknown'&&x.artifactReview.attempts===2&&x.cards.find(c=>c.task==='merge').state==='blocked'));
+  const encoded=JSON.stringify(frames);
+  for(const secret of [rec.receipt,artifact,bytes.toString(),inputDigest,'auth-2','worker-prepared'])A(!encoded.includes(secret));
+  if(process.env.RIVULE_MOCK_ARTIFACT_REPLAY==='1')console.log('RIVULE_MOCK_ARTIFACT_REPLAY:'+encoded);
  }finally{f.close();}
 });
 
