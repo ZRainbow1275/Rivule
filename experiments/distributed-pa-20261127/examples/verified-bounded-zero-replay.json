@@ -1,0 +1,26 @@
+[
+  {
+    "case": "missing",
+    "state": "artifact_unavailable",
+    "brief": "blocked",
+    "merge": "blocked"
+  },
+  {
+    "case": "truncated",
+    "state": "search_incomplete",
+    "brief": "blocked",
+    "merge": "blocked"
+  },
+  {
+    "case": "reported",
+    "state": "awaiting_coordinator_review",
+    "brief": "blocked",
+    "merge": "blocked"
+  },
+  {
+    "case": "accepted",
+    "state": "accepted_bounded_zero",
+    "brief": "ready",
+    "merge": "blocked"
+  }
+]
