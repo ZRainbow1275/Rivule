@@ -1,0 +1,56 @@
+[
+  {
+    "phase": "priority",
+    "queue": {
+      "pending": [
+        {
+          "task": "source",
+          "waitingDirectTasks": 2
+        },
+        {
+          "task": "independent",
+          "waitingDirectTasks": 0
+        }
+      ],
+      "deliveryUnknown": 1,
+      "briefing": "blocked",
+      "merge": "blocked"
+    }
+  },
+  {
+    "phase": "revoked",
+    "queue": null
+  },
+  {
+    "phase": "peer",
+    "queue": {
+      "pending": [
+        {
+          "task": "source",
+          "waitingDirectTasks": 2
+        },
+        {
+          "task": "independent",
+          "waitingDirectTasks": 0
+        }
+      ],
+      "deliveryUnknown": 1,
+      "briefing": "blocked",
+      "merge": "blocked"
+    }
+  },
+  {
+    "phase": "accepted",
+    "queue": {
+      "pending": [
+        {
+          "task": "independent",
+          "waitingDirectTasks": 0
+        }
+      ],
+      "deliveryUnknown": 1,
+      "briefing": "ready",
+      "merge": "blocked"
+    }
+  }
+]

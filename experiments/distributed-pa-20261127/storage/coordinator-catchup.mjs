@@ -18,15 +18,16 @@ export function makeCoordinatorCatchup({enabled=false,sql,transactionSync,resolv
  const atom=f=>depth?f():transactionSync(()=>{depth++;try{return f()}finally{depth--}});
  const journal=makeSqlJournal({sql,transactionSync:atom});
  journal.prepare();
- function grant(req){
+ function grant(req,review=false){
   const p=resolve(req);
   requireThat(p?.active===true&&p.role==='coordinator'&&p.fullBoard===true&&
-   [p.board,p.subject,p.policyEpoch,p.view].every(id)&&p.rights instanceof Set&&p.rights.has('coordinator:board:replay'),
+   [p.board,p.subject,p.policyEpoch,p.view].every(id)&&p.rights instanceof Set&&p.rights.has('coordinator:board:replay')&&
+   (!review||p.rights.has('coordinator:board:review-queue')),
    'not_authorized');
   return [p.board,p.subject,p.policyEpoch,p.view];
  }
- const release=(req,prior,value)=>{
-  const current=grant(req);
+ const release=(req,prior,value,review=false)=>{
+  const current=grant(req,review);
   requireThat(prior.every((v,i)=>v===current[i]),'grant_changed');
   return value;
  };
@@ -38,6 +39,25 @@ export function makeCoordinatorCatchup({enabled=false,sql,transactionSync,resolv
    return atom(()=>{
     const s=grant(req);
     return release(req,s,frame(s,'snapshot',journal.projectAll(s[0])));
+   });
+  },
+  // Dedicated host-only worklist. A reported state puts a task into the
+  // queue, but is never treated as verified bytes or authority to accept.
+  reviewQueue(req){
+   return atom(()=>{
+    const binding=grant(req,true),page=journal.projectAll(binding[0]);
+    const directCounts=new Map();
+    for(const downstream of page.cards){
+     if(downstream.state!=='blocked')continue;
+     for(const dep of downstream.dependencies){
+      if(dep.state==='reported')directCounts.set(dep.task,(directCounts.get(dep.task)??0)+1);
+     }
+    }
+    const pending=page.cards.filter(c=>c.state==='reported').map(c=>({
+     task:c.task,reportedAtVersion:c.taskVersion,waitingDirectTasks:directCounts.get(c.task)??0,
+    })).sort((a,b)=>b.waitingDirectTasks-a.waitingDirectTasks||a.reportedAtVersion-b.reportedAtVersion);
+    const counts={reported:pending.length,deliveryUnknown:page.cards.filter(c=>c.state==='needs_review'&&c.deliveryState==='unknown').length};
+    return release(req,binding,{asOfVersion:page.asOfVersion,pending,counts},true);
    });
   },
   poll(req,previous){

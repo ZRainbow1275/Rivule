@@ -231,3 +231,78 @@ test('R09 owner-lock clears the view before network returns and isolates a fresh
  A(!v.receive(old,current));A(v.receive(next,current));
  A(!v.receive(old,{error:'invalid_cursor'}));A.equal(v.current().board.cards.length,2);
 });
+
+const reviewOwner=(subject='primary',view='tab-one',over={})=>owner(subject,view,{
+ rights:new Set(['coordinator:board:replay','coordinator:board:review-queue']),...over
+});
+function reviewBoard(h){
+ const profile=worker=>({worker,provider:worker==='third'?'cue':'local-fixture',lane:'fixture',capabilities:['research'],dataRegions:['us'],authorized:true,ready:true});
+ const stage=(task,requires)=>h.append({type:'add',task,id:'new-'+task,capability:'research',allowedRegions:['us'],inputDigest:artifact,requires});
+ for(const id of ['independent','source','unknown','in-progress'])stage(id,[]);
+ stage('merge',['source','unknown']);stage('digest',['source']);
+ const work=(t,w,kind,fields={})=>h.append({type:kind,task:t,id:t+'-'+kind,...fields},{scope:board,role:'worker',subject:w},profile(w));
+ const report=(t,w)=>{
+  work(t,w,'claim',{worker:w,leaseMs:1000});work(t,w,'begin',{fence:1});
+  work(t,w,'acknowledged',{fence:1,receipt:'receipt-'+t});
+  return work(t,w,'reported',{fence:1,receipt:'receipt-'+t,artifact}).version;
+ };
+ const unknown=()=>{
+  work('unknown','third','claim',{worker:'third',leaseMs:1000});work('unknown','third','begin',{fence:1});
+  work('unknown','third','uncertain',{fence:1});
+ };
+ const accept=t=>h.append({type:'accept',id:t+'-accept',task:t,fence:1,artifact}).version;
+ return {report,unknown,accept};
+}
+test('R11 review queue ranks only submitted tasks by direct dependencies and keeps unknown delivery separate',t=>{
+ const h=fixture(t),x=reviewBoard(h),ind=x.report('independent','helper-a'),source=x.report('source','helper-b');
+ x.unknown();const live=h.stream.reviewQueue(reviewOwner()),durable=h.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n;
+ A.deepEqual(live.pending,[{task:'source',reportedAtVersion:source,waitingDirectTasks:2},{task:'independent',reportedAtVersion:ind,waitingDirectTasks:0}]);
+ A.deepEqual(live.counts,{reported:2,deliveryUnknown:1});
+ A.equal(h.journal.projectAll(board).cards.find(c=>c.task==='merge').state,'blocked');
+ A(!new RegExp(artifact+'|helper-|receipt-|inputDigest|fence|permit|policyEpoch|cursor').test(JSON.stringify(live)));
+ A.deepEqual(h.open().stream.reviewQueue(reviewOwner('peer','tab-two')),live);
+ A.equal(h.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n,durable);
+ x.accept('source');
+ const next=h.open().stream.reviewQueue(reviewOwner());
+ A.deepEqual(next.pending,[{task:'independent',reportedAtVersion:ind,waitingDirectTasks:0}]);
+ A.equal(next.counts.deliveryUnknown,1);
+ A.equal(h.journal.projectAll(board).cards.find(c=>c.task==='merge').state,'blocked');
+ A.equal(h.journal.projectAll(board).cards.find(c=>c.task==='digest').state,'ready');
+});
+test('R12 review queue fails closed on revoke or binding change and cold reopen has no implied grant',t=>{
+ const h=fixture(t),x=reviewBoard(h),a=reviewOwner(),b=reviewOwner('peer','tab-two');
+ x.report('source','helper-b');
+ for(const denied of [owner(),reviewOwner('worker','worker-ui',{role:'worker'}),reviewOwner('primary','tab-one',{active:false}),reviewOwner('primary','tab-one',{fullBoard:false})]){
+  A.throws(()=>h.stream.reviewQueue(denied),{code:'not_authorized'});
+  A.throws(()=>h.open().stream.reviewQueue(denied),{code:'not_authorized'});
+ }
+ for(const [changed,code] of [[owner(),'not_authorized'],[reviewOwner('primary','tab-one',{policyEpoch:'different'}),'grant_changed']]){
+  let reads=0;
+  const tab=h.open(()=>++reads===1?a:changed);
+  A.throws(()=>tab.stream.reviewQueue('one'),{code});A.equal(reads,2);
+ }
+ A.equal(h.open().stream.reviewQueue(b).pending[0].task,'source');
+ A.equal(h.open().stream.reviewQueue(a).pending[0].task,'source');
+ A.equal(h.journal.projectAll(board).cards.find(c=>c.task==='source').state,'reported');
+});
+test('R13 review queue offline replay is scoped to the active coordinator and never accepts a delivery',t=>{
+ const h=fixture(t),x=reviewBoard(h),frames=[],a=reviewOwner(),b=reviewOwner('peer','tab-two');
+ const mark=(phase,who)=>{
+  const start=h.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n;
+  let current=null;
+  try{current=h.open().stream.reviewQueue(who);}catch(err){A.equal(err.code,'not_authorized');}
+  A.equal(h.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n,start);
+  if(!current){frames.push({phase,queue:null});return;}
+  const briefing=h.journal.projectAll(board).cards.find(item=>item.task==='digest').state;
+  const merge=h.journal.projectAll(board).cards.find(item=>item.task==='merge').state;
+  frames.push({phase,queue:{pending:current.pending.map(({task,waitingDirectTasks})=>({task,waitingDirectTasks})),
+   deliveryUnknown:current.counts.deliveryUnknown,briefing,merge}});
+ };
+ x.report('independent','helper-a');x.report('source','helper-b');x.unknown();
+ mark('priority',a);mark('revoked',owner());mark('peer',b);x.accept('source');mark('accepted',b);
+ A.deepEqual(frames.map(frame=>[frame.phase,frame.queue?.pending.length??null,frame.queue?.deliveryUnknown??null]),
+  [['priority',2,1],['revoked',null,null],['peer',2,1],['accepted',1,1]]);
+ A.equal(frames.at(-1).queue.briefing,'ready');A.equal(frames.at(-1).queue.merge,'blocked');
+ A(!/helper-|receipt-|inputDigest|fence|permit|policyEpoch|cursor/.test(JSON.stringify(frames)));
+ if(process.env.RIVULE_REVIEW_QUEUE_REPLAY==='1')console.log('RIVULE_REVIEW_QUEUE_REPLAY:'+JSON.stringify(frames));
+});

@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-rail'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-rail','review-arena','review-worklist','review-next','review-lock'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -176,5 +176,18 @@ elements.steps.children[0].onclick();
 A.equal(wiro.children[0].children[2].textContent,'合并为 1 次原单核查');
 elements.scenario.onchange({target:{value:'qwen'}});
 A.equal(elements['wiro-arena'].hidden,true);A.equal(wiro.children.length,0);A.equal(elements.lanes.hidden,false);
+const queue=elements['review-worklist'],afterQueue=elements['review-next'];
+elements.scenario.onchange({target:{value:'reviewQueue'}});
+A.equal(elements['review-arena'].hidden,false);A(elements.lanes.hidden);
+A.deepEqual(queue.children.map(tile=>tile.children[1].textContent),['公开来源核对','独立编辑稿']);
+A.equal(afterQueue.children[0].children[1].textContent,'1 项结果未知');
+elements.steps.children[1].onclick();
+A.equal(queue.children.length,0);A.equal(afterQueue.children.length,0);A.equal(elements['review-lock'].hidden,false);
+elements.steps.children[2].onclick();A.equal(queue.children.length,2);A(elements['review-lock'].hidden);
+elements.steps.children[3].onclick();A.equal(queue.children.length,1);
+A.equal(afterQueue.children[1].children[1].textContent,'可以开始');
+A.equal(afterQueue.children[2].children[1].textContent,'仍锁定');
+elements.scenario.onchange({target:{value:'wiro'}});A(elements['review-arena'].hidden);A.equal(queue.children.length,0);
+elements.scenario.onchange({target:{value:'qwen'}});A.equal(elements.lanes.hidden,false);
 A.doesNotMatch(html,/[a-f0-9]{8}-bbbb-cccc-dddd-eeeeffff000[01]|only-this-session|task-nonce-test|forged result/);
-console.log(JSON.stringify({scenarios:15,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+console.log(JSON.stringify({scenarios:16,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

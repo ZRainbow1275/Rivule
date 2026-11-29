@@ -24,6 +24,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="settled">迟到的失败回包</option>
 <option value="skill">MCP 工具变更，旧批准暂停</option>
 <option value="mcpPostRun">MCP 执行后：工具变了，原件还能验收吗？</option>
+<option value="reviewQueue">主 Agent：先验收哪份交稿？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
@@ -38,11 +39,15 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="dispatch-rail" class="sync-rail" hidden aria-label="派工前核对席位"></div>
 <div id="settled-rail" class="sync-rail" hidden aria-label="回包与交付状态"></div>
 <div id="skill-rail" class="sync-rail" hidden aria-label="本地工具的审核与执行状态"></div>
+<section id="review-arena" hidden><h2>待验收队列</h2><p id="review-lock" role="status" hidden>这个窗口没有查看权限。</p>
+<div id="review-worklist" class="sync-rail" aria-label="待验收交稿"></div>
+<div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
 <section id="wiro-arena" hidden><h2>原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
 <p class="footer">回放使用本地测试记录。示例席位和批准不调用外部服务，也不会改动线上 Rivule。</p>
 </section></main>
 <script>
+const verifiedReviewQueueReplay=[{"phase":"priority","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"revoked","queue":null},{"phase":"peer","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"accepted","queue":{"pending":[{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"ready","merge":"blocked"}}];
 const verifiedWiroReplay=[{"phase":"duplicate","decision":"in_progress","readRequests":1},{"phase":"platform","decision":"non_work_turn","readRequests":0},{"phase":"neighbor","decision":"awaiting_artifact","readRequests":0},{"phase":"disagree","decision":"readback_not_settled","readRequests":0},{"phase":"original","decision":"awaiting_coordinator_review","readRequests":0}];
 const verifiedMcpPostRunReplay=[{"schema":1,"scope":"skill-rehearsal","asOfVersion":7,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"postRun":{"phase":"submitted","runs":1}},{"schema":1,"scope":"skill-rehearsal","asOfVersion":7,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"postRun":{"phase":"declaration_changed","runs":1}},{"schema":1,"scope":"skill-rehearsal","asOfVersion":7,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"postRun":{"phase":"replacement_rejected","runs":1}},{"schema":1,"scope":"skill-rehearsal","asOfVersion":7,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"postRun":{"phase":"original_verified","runs":1}},{"schema":1,"scope":"skill-rehearsal","asOfVersion":8,"cards":[{"task":"merge","state":"ready","worker":null,"taskVersion":3,"dependencies":[{"task":"registry-summary","state":"accepted"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"accepted","worker":"local-fixture-tool","taskVersion":8,"dependencies":[]}],"postRun":{"phase":"accepted","runs":1}}];
 const verifiedQwenReplay=[{"label":"主 Agent 拆出境内与海外材料。两路独立进行，合稿等待分别验收。","schema":1,"scope":"lab-room","asOfVersion":3,"cards":[{"task":"china-proof","capability":"public-summary","state":"ready","worker":null,"fence":0,"taskVersion":1,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"blocked","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"ready","version":1},{"task":"overseas-proof","state":"ready","version":2}]},{"task":"overseas-proof","capability":"public-summary","state":"ready","worker":null,"fence":0,"taskVersion":2,"dependencies":[]}]},{"label":"QwenPaw 原任务在事务里领到唯一一次派工许可；Glean 已领取另一张卡。","schema":1,"scope":"lab-room","asOfVersion":6,"cards":[{"task":"china-proof","capability":"public-summary","state":"submitting","worker":"qwen","fence":1,"taskVersion":6,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"blocked","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"submitting","version":6},{"task":"overseas-proof","state":"leased","version":5}]},{"task":"overseas-proof","capability":"public-summary","state":"leased","worker":"international","fence":1,"taskVersion":5,"dependencies":[]}]},{"label":"连接断开，任务留在待核查。会话身份还没绑定，既不重派，也不尝试接回陌生会话。","schema":1,"scope":"lab-room","asOfVersion":7,"cards":[{"task":"china-proof","capability":"public-summary","state":"needs_review","worker":"qwen","fence":1,"taskVersion":7,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"blocked","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"needs_review","version":7},{"task":"overseas-proof","state":"leased","version":5}]},{"task":"overseas-proof","capability":"public-summary","state":"leased","worker":"international","fence":1,"taskVersion":5,"dependencies":[]}]},{"label":"海外结果先验收。境内仍不重派，合稿仍锁住。","schema":1,"scope":"lab-room","asOfVersion":11,"cards":[{"task":"china-proof","capability":"public-summary","state":"needs_review","worker":"qwen","fence":1,"taskVersion":7,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"blocked","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"needs_review","version":7},{"task":"overseas-proof","state":"accepted","version":11}]},{"task":"overseas-proof","capability":"public-summary","state":"accepted","worker":"international","fence":1,"taskVersion":11,"dependencies":[]}]},{"label":"仅接回原会话并核对历史，境内结果进入待审。合稿还没解锁。","schema":1,"scope":"lab-room","asOfVersion":12,"cards":[{"task":"china-proof","capability":"public-summary","state":"reported","worker":"qwen","fence":1,"taskVersion":12,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"blocked","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"reported","version":12},{"task":"overseas-proof","state":"accepted","version":11}]},{"task":"overseas-proof","capability":"public-summary","state":"accepted","worker":"international","fence":1,"taskVersion":11,"dependencies":[]}]},{"label":"主 Agent 明确验收原结果后，才解锁合稿。","schema":1,"scope":"lab-room","asOfVersion":13,"cards":[{"task":"china-proof","capability":"public-summary","state":"accepted","worker":"qwen","fence":1,"taskVersion":13,"dependencies":[]},{"task":"merge","capability":"public-summary","state":"ready","worker":null,"fence":0,"taskVersion":3,"dependencies":[{"task":"china-proof","state":"accepted","version":13},{"task":"overseas-proof","state":"accepted","version":11}]},{"task":"overseas-proof","capability":"public-summary","state":"accepted","worker":"international","fence":1,"taskVersion":11,"dependencies":[]}]}];
@@ -518,6 +523,7 @@ const tracks={
   names:{'registry-summary':'统计示例入口',peer:'独立任务',merge:'合稿'},
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 原交稿','独立任务'],defaultStep:0},
+ reviewQueue:{phases:verifiedReviewQueueReplay,labels:['先看依赖','当前窗口撤权','另一个窗口继续','原件已验收'],queueOnly:true,defaultStep:0},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
@@ -532,6 +538,8 @@ function loadTrack(key){
  track=tracks[key]??tracks.qwen;
  buttons=track.labels.map((s,i)=>{const b=node('button',String(i+1)+' · '+s);b.type='button';b.onclick=()=>render(i);return b});
  $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
+ $('review-arena').hidden=!track.queueOnly;
+ if(!track.queueOnly){$('review-worklist').replaceChildren();$('review-next').replaceChildren();$('review-lock').hidden=true;}
  const [first,second]=track.headings??['境内独立','海外公共材料'];
  $('first-heading').textContent=first;$('second-heading').textContent=second;
  $('steps').replaceChildren(...buttons);render(track.defaultStep??2);
@@ -729,8 +737,21 @@ function renderWiro(f,i){
   railTile('原单核查',proof,candidate?'待验收':'未交稿',candidate?'steady':'lag'),
   railTile('合稿状态','仍锁定',candidate?'等主 Agent 验收':'无可验收的原单产物','lag'));
 }
+function renderReviewQueue(f,i){
+ const q=f.queue;$('lanes').hidden=true;$('access-lock').hidden=true;
+ $('review-lock').hidden=!!q;
+ $('clock').textContent='只读演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent={priority:'先看影响哪些正在等待的任务。结果未知的任务另行核查。',revoked:'窗口 A 的名单和计数均已清除。',peer:'窗口 B 仍有独立授权，可继续查看。',accepted:'来源已验收，简报可以开始。合稿还在等另一单。'}[f.phase];
+ $('review-worklist').replaceChildren(...(q?q.pending.map(({task,waitingDirectTasks},index)=>railTile(
+  '待验收 '+(index+1),task==='source'?'公开来源核对':'独立编辑稿',waitingDirectTasks?'有 '+waitingDirectTasks+' 项直接等待':'无直接依赖','steady')):[]));
+ $('review-next').replaceChildren(...(q?[
+  railTile('送达记录',q.deliveryUnknown+' 项结果未知','只核原单','lag'),
+  railTile('下游简报',q.briefing==='ready'?'可以开始':'等来源验收','依赖一份原件',q.briefing==='ready'?'steady':'lag'),
+  railTile('合稿',q.merge==='blocked'?'仍锁定':'可以开始','需全部前置验收','lag')]:[]));
+}
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.evidenceOnly){renderWiro(f,i);return;}
+ if(track.queueOnly){renderReviewQueue(f,i);return;}
  $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.postRun?postRunCopy[f.postRun.phase][3]:f.label;
  for(const id of ['cn','foreign','join'])$(id).replaceChildren();
  const visibleLabels=new Map(f.cards.map(item=>[item.task,visibleTaskStatus(f,item)]));

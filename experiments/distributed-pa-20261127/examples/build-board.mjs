@@ -24,7 +24,19 @@ if(postRun.length!==5||postRun.some((f,i)=>
  f.postRun.phase!==expectedPostRun[i]||f.postRun.runs!==1||
  f.cards.find(c=>c.task==='merge')?.state!==(i===4?'ready':'blocked')))
  throw Error('Post-run replay must preserve the original approved result');
-const code=wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const queue=JSON.parse(get('./verified-review-queue-replay.json'));
+const qKeys=(v,keys)=>v&&Object.keys(v).sort().join(',')===keys;
+const qName=new Set(['source','independent']);
+if(queue.length!==4||queue.some((f,i)=>!qKeys(f,'phase,queue')||
+ f.phase!==['priority','revoked','peer','accepted'][i]||
+ (i===1?f.queue!==null:
+  !qKeys(f.queue,'briefing,deliveryUnknown,merge,pending')||f.queue.deliveryUnknown!==1||f.queue.merge!=='blocked'||
+  f.queue.briefing!==(i===3?'ready':'blocked')||f.queue.pending.length!==(i===3?1:2)||
+  f.queue.pending.some((item,j)=>!qKeys(item,'task,waitingDirectTasks')||!qName.has(item.task)||
+   item.task!==(i!==3&&j===0?'source':'independent')||item.waitingDirectTasks!==(item.task==='source'?2:0)))))
+ throw Error('Review queue replay must use the authorized worklist and expose no data in the revoked frame');
+const qCode='const verifiedReviewQueueReplay='+JSON.stringify(queue)+';\n';
+const code=qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

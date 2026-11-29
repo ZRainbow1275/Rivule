@@ -15,6 +15,7 @@ for(const [file,pattern,marker,target,count] of [
  ['dispatch-preview','offline seat preview','RIVULE_DISPATCH_PREVIEW','dispatch',4],
  ['settled-delivery','settled offline board','RIVULE_SETTLED_REPLAY','settled',4],
  ['coordinator-catchup','R08 offline revoked view','RIVULE_ACCESS_REPLAY','access',5],
+ ['coordinator-catchup','R13 review queue offline replay','RIVULE_REVIEW_QUEUE_REPLAY','review-queue',4],
  ['wiro-readback-fixture','Wiro offline evidence replay','RIVULE_WIRO_REPLAY','wiro',5],
  ['mcp-skill-board-fixture','MCP offline board replay','RIVULE_SKILL_REPLAY','skill',5],
  ['mcp-skill-board-fixture','MCP post-run artifact board replay','RIVULE_MCP_POSTRUN_REPLAY','mcp-postrun',5],
