@@ -101,3 +101,25 @@ test('Wiro offline evidence replay exports decisions only; no acceptance or disp
   assert.doesNotMatch(serialized,/[a-f0-9]{32}|testToken|synthetic only|artifactDigest|only-this-session|forged|fixture-owner|test artifact/);
   if(process.env.RIVULE_WIRO_REPLAY==='1')console.log('RIVULE_WIRO_REPLAY:'+serialized);
 });
+
+test('Wiro media can disappear after the original finished, without releasing review or re-sending', () => {
+ const artifactBytes=Buffer.from('bounded local fixture bytes');
+ const mediaId='fixture-media';
+ const f=fixture({response:JSON.stringify({kind:'rivule.fixture.media.v1',challenge:'task-nonce-test',mediaId,sha256:sha(artifactBytes)})});
+ f.original.deliveryRevision=9;
+ const binding={messageGuid:f.original.messageGuid,agentGuid:f.original.agentGuid,sessionKey:f.original.sessionKey,ownerId:f.original.ownerId,deliveryRevision:9,mediaId};
+ const captured={...binding,verifiedLocal:true,capturedAt:1000,bytes:artifactBytes};
+ const observer={checkedAt:1000+4*86400000,localArtifact:null};
+ const result=classify({...f,mediaObservation:observer});
+ assert.deepEqual(result,{state:'artifact_unavailable'});
+ assert.deepEqual(classify({...f,mediaObservation:{...observer,localArtifact:{...captured,bytes:undefined}}}),result);
+ assert.deepEqual(classify({...f,mediaObservation:{...observer,localArtifact:captured}}),{state:'awaiting_coordinator_review',artifactDigest:sha(artifactBytes)});
+ for(const change of [{deliveryRevision:8},{messageGuid:otherGuid},{sessionKey:'wrong-session'},{ownerId:'other-owner'},{mediaId:'different-media'},{verifiedLocal:false},{capturedAt:observer.checkedAt+1},
+  {bytes:Buffer.from('who substituted this')},{bytes:Buffer.alloc(1048577)}]){
+  const v=classify({...f,mediaObservation:{...observer,localArtifact:{...captured,...change}}});
+  assert.deepEqual(v,{state:'media_scope_unproven'});
+ }
+ f.reads.audit.policyCurrent=false;
+ assert.deepEqual(classify({...f,mediaObservation:{...observer,localArtifact:captured}}),{state:'scope_unproven'});
+ assert.doesNotMatch(JSON.stringify(result),/digest|guid|retry|receipt|http/i);
+});

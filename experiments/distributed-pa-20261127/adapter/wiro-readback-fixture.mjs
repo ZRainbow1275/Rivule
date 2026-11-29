@@ -4,6 +4,8 @@ const digest = text => createHash('sha256').update(text, 'utf8').digest('hex');
 const id = x => typeof x === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(x);
 const guid = x => typeof x === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const hash = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+const revision=x=>Number.isSafeInteger(x)&&x>=1;
+const unix=x=>Number.isSafeInteger(x)&&x>=0;
 const state = name => Object.freeze({ state:name });
 const terminals = ['agent_end','agent_error','agent_cancel'];
 const pending = ['agent_queue','agent_start','agent_output'];
@@ -18,7 +20,7 @@ export function wiroFixtureWake({ enabled = false, original, event } = {}) {
   return state('request_bound_readback');
 }
 
-export function classifyWiroFixture({ enabled = false, original, reads } = {}) {
+export function classifyWiroFixture({ enabled = false, original, reads, mediaObservation } = {}) {
   if (enabled !== true) return state('disabled');
   const { agentGuid, sessionKey, ownerId, messageGuid, runToken, inputDigest, challenge } = original ?? {};
   if (![agentGuid,messageGuid].every(guid) || ![sessionKey,ownerId,challenge].every(id) || !hash(inputDigest))
@@ -59,6 +61,22 @@ export function classifyWiroFixture({ enabled = false, original, reads } = {}) {
   if (/^\[SECURITY_BLOCKED\](?:\s|$)/.test(raw)) return state('failure_observed');
   let frame;
   try { frame = JSON.parse(raw); } catch { return state('awaiting_artifact'); }
+  // Experiment-only format. A result notice and a digest are not the
+  // bytes. Only a host-attested, bounded local copy can reach review.
+  if (frame?.kind==='rivule.fixture.media.v1'){
+    if(Object.keys(frame).length!==4||frame.challenge!==challenge||!id(frame.mediaId)||!hash(frame.sha256)||!revision(original.deliveryRevision))
+      return state('awaiting_artifact');
+    const local=mediaObservation?.localArtifact;
+    if(!local||local.bytes==null)return state('artifact_unavailable');
+    if(local.verifiedLocal!==true||local.messageGuid!==messageGuid||local.agentGuid!==agentGuid||
+       local.sessionKey!==sessionKey||local.ownerId!==ownerId||local.deliveryRevision!==original.deliveryRevision||
+       local.mediaId!==frame.mediaId||!unix(local.capturedAt)||!unix(mediaObservation.checkedAt)||local.capturedAt>mediaObservation.checkedAt||
+       !(local.bytes instanceof Uint8Array)||local.bytes.byteLength===0||local.bytes.byteLength>1_048_576)
+      return state('media_scope_unproven');
+    const artifactDigest=createHash('sha256').update(local.bytes).digest('hex');
+    if(artifactDigest!==frame.sha256)return state('media_scope_unproven');
+    return Object.freeze({state:'awaiting_coordinator_review',artifactDigest});
+  }
   if (!frame || Object.keys(frame).length !== 3 || frame.kind !== 'rivule.fixture.result.v1' ||
       frame.challenge !== challenge || typeof frame.artifact !== 'string' || !frame.artifact.trim())
     return state('awaiting_artifact');

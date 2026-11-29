@@ -9,8 +9,18 @@
       "route": "dispatch_api",
       "verified_contract_zh": "官方 REST 派工返回原消息 GUID 与运行令牌。按实例与会话查 History，再按原 GUID 查 Detail。回调只作查证提示；平台代答、模型切换标记、另一个 GUID 后到的消息都不当作原单交付。",
       "activation_gate_zh": "Rivule 仅离线验证原单对账，没有实际发送器。未绑定真实账号；待核专用实例、凭据权限、处理地、留存和费用。未验收的产物不参与合稿，找不到原回执不自动重发。",
-      "market_or_residency": "列入国际托管候选；实际服务端、模型及连接器的数据处理地点另核。",
-      "sources": ["https://wiro.ai/docs/agent-overview/", "https://wiro.ai/docs/agent-messaging/", "https://wiro.ai/docs/agent-webhooks", "https://wiro.ai/docs/authentication/"]
+      "market_or_residency": "国际托管候选。隐私政策第 7 节：美国以外用户提交给 Wiro 的资料转到美国处理；第 4 节：使用第三方模型时，必要输入可传给相应模型提供商。企业宣传提到可选区域，普通托管的实例、浏览器、存储、模型和连接器处理地仍分别待核。",
+      "sources": [
+        "https://wiro.ai/docs/agent-overview/",
+        "https://wiro.ai/docs/agent-messaging/",
+        "https://wiro.ai/docs/agent-webhooks",
+        "https://wiro.ai/docs/authentication/",
+        "https://wiro.ai/agreement/privacy-policy",
+        "https://wiro.ai/agents#architecture",
+        "https://wiro.ai/docs/agent-overview/#disk-space",
+        "https://wiro.ai/docs/agent-logs#overview"
+      ],
+      "documented_market": "媒体留存：Agent 聊天媒体保留 3 天，工作区外的下载和临时文件在重启时清理；活动日志超过 180 天后删除。三项不是统一聊天或产物保留期；原消息仍在不等于原媒体还可读。"
     }
   ]
 }
