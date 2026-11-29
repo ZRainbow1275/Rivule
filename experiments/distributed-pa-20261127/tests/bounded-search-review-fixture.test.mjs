@@ -58,9 +58,9 @@ test('only explicit main-agent acceptance of bounded zero releases its dependent
  must('b',{type:'uncertain',task:'independent',fence:1});
  must('a',{type:'acknowledged',task:'search',fence:1,receipt:'origin-ack'});
  const look=()=>Object.fromEntries(projectBoard(j,{scope,selected:sel,readable:sel}).cards.map(c=>[c.task,c.state]));
- const frames=[],snap=(caseKey,state)=>{
+ const frames=[],snap=(caseKey,state,coverageCount=null,matchCount=null)=>{
   const s=look();
-  frames.push({case:caseKey,state,brief:s.brief,merge:s.merge});A.equal(s.independent,'needs_review');
+  frames.push({case:caseKey,state,coverageCount,matchCount,brief:s.brief,merge:s.merge});A.equal(s.independent,'needs_review');
  };
  const n=j.events.length;
  const missing=review({...f,originalArtifact:null});
@@ -70,16 +70,16 @@ test('only explicit main-agent acceptance of bounded zero releases its dependent
  A.equal(j.events.length,n);
  const x=review(f);A.equal(x.state,'awaiting_coordinator_review');
  must('a',{type:'reported',task:'search',fence:1,receipt:'origin-ack',artifact:x.artifactDigest});
- snap('reported',x.state);
+ snap('reported',x.state,x.coverageCount,x.matchCount);
  A.throws(()=>next('lead',{type:'accept',task:'search',fence:1,artifact:sum('another document')}),{code:'artifact_mismatch'});
  A.throws(()=>next('a',{type:'accept',task:'search',fence:1,artifact:x.artifactDigest}));
  must('lead',{type:'accept',task:'search',fence:1,artifact:x.artifactDigest});
- snap('accepted','accepted_bounded_zero');
+ snap('accepted','accepted_bounded_zero',x.coverageCount,x.matchCount);
  A.deepEqual(frames,[
-  {case:'missing',state:'artifact_unavailable',brief:'blocked',merge:'blocked'},
-  {case:'truncated',state:'search_incomplete',brief:'blocked',merge:'blocked'},
-  {case:'reported',state:'awaiting_coordinator_review',brief:'blocked',merge:'blocked'},
-  {case:'accepted',state:'accepted_bounded_zero',brief:'ready',merge:'blocked'},
+  {case:'missing',state:'artifact_unavailable',coverageCount:null,matchCount:null,brief:'blocked',merge:'blocked'},
+  {case:'truncated',state:'search_incomplete',coverageCount:null,matchCount:null,brief:'blocked',merge:'blocked'},
+  {case:'reported',state:'awaiting_coordinator_review',coverageCount:3,matchCount:0,brief:'blocked',merge:'blocked'},
+  {case:'accepted',state:'accepted_bounded_zero',coverageCount:3,matchCount:0,brief:'ready',merge:'blocked'},
  ]);
  if(process.env.RIVULE_BOUNDED_ZERO_REPLAY==='1')console.log('RIVULE_BOUNDED_ZERO_REPLAY:'+JSON.stringify(frames));
 });

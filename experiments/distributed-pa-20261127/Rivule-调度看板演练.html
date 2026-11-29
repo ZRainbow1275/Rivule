@@ -25,6 +25,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="skill">MCP 工具变更，旧批准暂停</option>
 <option value="mcpPostRun">MCP 执行后：工具变了，原件还能验收吗？</option>
 <option value="reviewQueue">主 Agent：先验收哪份交稿？</option>
+<option value="boundedZero">查完零命中，还是查询没做完？</option>
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="muse">两个独立 Muse 席位</option>
@@ -43,12 +44,14 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="review-arena" hidden><h2>待验收队列</h2><p id="review-lock" role="status" hidden>这个窗口没有查看权限。</p>
 <div id="review-worklist" class="sync-rail" aria-label="待验收交稿"></div>
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
+<section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
 <section id="wiro-arena" hidden><h2>原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
 <p class="footer">回放使用本地测试记录。示例席位和批准不调用外部服务，也不会改动线上 Rivule。</p>
 </section></main>
 <script>
+const verifiedBoundedZeroReplay=[{"case":"missing","state":"artifact_unavailable","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"truncated","state":"search_incomplete","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"reported","state":"awaiting_coordinator_review","coverageCount":3,"matchCount":0,"brief":"blocked","merge":"blocked"},{"case":"accepted","state":"accepted_bounded_zero","coverageCount":3,"matchCount":0,"brief":"ready","merge":"blocked"}];
 const verifiedWaitCompareReplay=[{"status":"waiting_local","merge":"blocked"},{"status":"expired_wait_review","merge":"blocked"},{"status":"delivery_unknown","merge":"blocked"},{"status":"receipt_available","merge":"blocked"}];
 const verifiedReviewQueueReplay=[{"phase":"priority","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"revoked","queue":null},{"phase":"peer","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"accepted","queue":{"pending":[{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"ready","merge":"blocked"}}];
 const verifiedWiroReplay=[{"phase":"duplicate","decision":"in_progress","readRequests":1},{"phase":"platform","decision":"non_work_turn","readRequests":0},{"phase":"neighbor","decision":"awaiting_artifact","readRequests":0},{"phase":"disagree","decision":"readback_not_settled","readRequests":0},{"phase":"original","decision":"awaiting_coordinator_review","readRequests":0}];
@@ -527,6 +530,7 @@ const tracks={
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 原交稿','独立任务'],defaultStep:0},
  reviewQueue:{phases:verifiedReviewQueueReplay,labels:['先看依赖','当前窗口撤权','另一个窗口继续','原件已验收'],queueOnly:true,defaultStep:0},
+ boundedZero:{phases:verifiedBoundedZeroReplay,labels:['找不到原件','检索被截断','查完零命中','主 Agent 验收'],zeroOnly:true,defaultStep:2},
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
@@ -542,6 +546,7 @@ function loadTrack(key){
  track=tracks[key]??tracks.qwen;
  buttons=track.labels.map((s,i)=>{const b=node('button',String(i+1)+' · '+s);b.type='button';b.onclick=()=>render(i);return b});
  $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
+ $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
  $('wait-arena').hidden=!track.waitOnly;if(!track.waitOnly)$('wait-rail').replaceChildren();
  $('review-arena').hidden=!track.queueOnly;
  if(!track.queueOnly){$('review-worklist').replaceChildren();$('review-next').replaceChildren();$('review-lock').hidden=true;}
@@ -770,7 +775,24 @@ function renderWait(f,i){
   railTile('主 Agent 下一步',next,'回放不会执行', 'steady'),
   railTile('合稿状态',f.merge==='blocked'?'仍锁定':'可以开始','等待产物验收','lag'));
 }
+const zeroCopy={
+ missing:['找不到原件','没有可核对的报告','沿原单找报告。空着不算零命中。'],
+ truncated:['检索没做完','范围还未查全','沿原单核对缺的范围。暂不写零命中。'],
+ reported:['查完 · 零命中','待主 Agent 验收','零命中只适用于这三份来源及约定截止点。'],
+ accepted:['零命中已验收','只放行相关简报','简报可以开始。合稿还在等另一单。']
+};
+function renderZero(f,i){
+ const [status,proof,copy]=zeroCopy[f.case];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线对照 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=copy;
+ $('zero-rail').replaceChildren(
+  railTile('原单',status,f.coverageCount===null?'尚无可验收的结论':'已核对 '+f.coverageCount+' 份来源 · '+f.matchCount+' 命中',f.coverageCount===null?'lag':'steady'),
+  railTile('处理',proof,'合稿仍锁定',f.coverageCount===null?'lag':'steady'),
+  railTile('依赖简报',f.brief==='ready'?'可以开始':'仍锁定',f.brief==='ready'?'该份报告已验收':'等待这份报告验收',f.brief==='ready'?'steady':'lag'));
+}
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ if(track.zeroOnly){renderZero(f,i);return;}
  if(track.waitOnly){renderWait(f,i);return;}
  if(track.evidenceOnly){renderWiro(f,i);return;}
  if(track.queueOnly){renderReviewQueue(f,i);return;}

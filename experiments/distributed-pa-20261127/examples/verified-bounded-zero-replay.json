@@ -2,24 +2,32 @@
   {
     "case": "missing",
     "state": "artifact_unavailable",
+    "coverageCount": null,
+    "matchCount": null,
     "brief": "blocked",
     "merge": "blocked"
   },
   {
     "case": "truncated",
     "state": "search_incomplete",
+    "coverageCount": null,
+    "matchCount": null,
     "brief": "blocked",
     "merge": "blocked"
   },
   {
     "case": "reported",
     "state": "awaiting_coordinator_review",
+    "coverageCount": 3,
+    "matchCount": 0,
     "brief": "blocked",
     "merge": "blocked"
   },
   {
     "case": "accepted",
     "state": "accepted_bounded_zero",
+    "coverageCount": 3,
+    "matchCount": 0,
     "brief": "ready",
     "merge": "blocked"
   }
