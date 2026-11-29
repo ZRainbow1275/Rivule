@@ -371,3 +371,16 @@ export function acceptanceFacts(journal,{auth,readable,task,atVersion}) {
   requireThat(entry?.state==='accepted'&&entry.version===asOf&&entry.artifact===event.command.artifact,'no_acceptance_at_revision');
   return {fence:entry.fence,artifactSha256:entry.artifact,acceptedAt:event.at,acceptanceVersion:asOf};
 }
+
+// Host-only wait inspection. No exact deadline, attempt key, receipt, or
+// egress right is returned; the store independently proves the local row.
+export function mockWaitingPhase(journal,{auth,task,fence,at}){
+  sameScope(auth,journal.scope);
+  requireThat(auth.role==='coordinator','not_authorized');
+  const v=fold(journal),t=v.tasks.get(id(task));
+  requireThat(t&&t.fence===int(fence,1)&&t.route&&t.review?.reviewer===auth.subject,'mock_wait_corrupt');
+  requireThat(['submitting','needs_review'].includes(t.state)&&!t.receipt&&!t.inputReceipt,'mock_wait_corrupt');
+  const now=Math.max(int(at,0),v.clock);
+  if(t.state==='needs_review')return 'waiting_review';
+  return now<t.until?'waiting_local':'expired_wait_review';
+}

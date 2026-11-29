@@ -13,7 +13,7 @@ const inputDigest='1'.repeat(64);
 const slot=n=>({scope,task:n,alias,fence:1});
 const base=n=>({auth:lead,alias,readable:[n],budgetReviewed:true,canCloseMock:true,canRecordMockReceipt:true,authorityEpoch:'auth-1',budgetEpoch:'budget-1',inputDigest,
  profile:{worker:'worker-'+n,provider:'mock-local',lane:'lane-'+n,authorized:true,ready:true,dataRegions:['cn-mainland'],capabilities:['text']}});
-function setup({withMerge=false,withResult=false}={}){
+function setup({withMerge=false,withResult=false,onResolve}={}){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mock-boundary-')),file=join(dir,'synthetic.sqlite');
  const connections=[];let now=10, fault=null, resultReads=0;
  function host(outcome){
@@ -31,13 +31,13 @@ function setup({withMerge=false,withResult=false}={}){
     catch(e){db.exec('ROLLBACK');throw e;}
    },
    reviewedDispatch:{validatorKey:Buffer.alloc(32,79),
-    resolve(request,{task}){
+    resolve(request,{task,phase}){
      A(db.isTransaction);
      if(request!=='host'&&request!=='viewer')return null;
      const row=db.prepare('SELECT body FROM fixture_policy WHERE task=?').get(task);
      const a=row&&JSON.parse(row.body);
      if(a&&request==='viewer')a.auth.subject='alternate';
-     return a;
+     return onResolve?onResolve(a,{request,task,phase}):a;
     },
     ...(withResult?{resolveMockResult(request,{task}){
      A(db.isTransaction);resultReads++;
@@ -503,4 +503,86 @@ test('mock artifact result seam is explicitly off by default',()=>{
  const f=setup();
  try{A.throws(()=>f.one.j.recordMockResult('host',{...slot(name),expectedVersion:2}),{code:'mock_result_disabled'});}
  finally{f.close();}
+});
+
+test('cold waiting-state read distinguishes expired pending, unknown and local receipt without any sending authority',()=>{
+ const f=setup();
+ try{
+  const peek=(n,j=f.two.j,opt={})=>j.inspectMockWait('host',{...slot(n),...opt});
+  const wrap=status=>({status,simulation:true});
+  f.policy(name,{canInspectMockWait:true});
+  A.deepEqual(peek(name),wrap('no_local_record'));
+  f.claim(name,2);f.begin(name,3);
+  A.deepEqual(peek(name),wrap('waiting_local'));
+  f.time(53);
+  const cold=f.host('accepted');
+  // Exact deadline does not update either store or claim the original was not sent.
+  const events=f.one.db.prepare('SELECT COUNT(*) n FROM lab_coord_event').get().n;
+  const outbox=f.one.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n;
+  for(let i=0;i<3;i++)A.deepEqual(peek(name,cold.j),wrap('expired_wait_review'));
+  A.equal(f.one.db.prepare('SELECT COUNT(*) n FROM lab_coord_event').get().n,events);
+  A.equal(f.one.db.prepare('SELECT COUNT(*) n FROM lab_coord_outbox').get().n,outbox);
+  A.equal(f.read(name).state,'pending');
+  A.throws(()=>f.consume(name,cold.j),{code:'lease_expired'});
+  f.policy(name,{canInspectMockWait:true,budgetReviewed:false});
+  A.deepEqual(peek(name,cold.j),wrap('expired_wait_review'));
+  A(f.closeAttempt(name,4).simulation);
+  A.deepEqual(peek(name,cold.j),wrap('closed_original'));
+  // The new attempt is still subject to the normal review and budget.
+  A.throws(()=>f.claim(name,5,{at:54}),{code:'budget_unreviewed'});
+  A.throws(()=>cold.j.inspectMockWait('viewer',slot(name)),{code:'not_authorized'});
+  A.throws(()=>peek(other,cold.j),{code:'mock_wait_not_authorized'});
+ }finally{f.close();}
+});
+
+test('waiting-state observer remains read-only through ambiguous delivery, receipt confirmation, and gate changes',()=>{
+ for(const outcome of ['unknown','accepted']){
+  const f=setup();
+  try{
+   f.policy(name,{canInspectMockWait:true});
+   const origin=f.host(outcome),cold=f.host('unknown');
+   f.claim(name,2);f.begin(name,3,origin.j);
+   const raw=f.consume(name,origin.j);
+   const peek=()=>cold.j.inspectMockWait('host',slot(name));
+   A.deepEqual(peek(),{status:outcome==='unknown'?'delivery_unknown':'receipt_available',simulation:true});
+   f.time(55);
+   A.deepEqual(peek(),{status:outcome==='unknown'?'delivery_unknown':'receipt_available',simulation:true});
+   if(outcome==='accepted'){
+    A(f.two.j.recordMockReceipt('host',{...slot(name),expectedVersion:4}).recorded);
+    const next=peek();
+    A.deepEqual(next,{status:'receipt_recorded',simulation:true});
+    A(!JSON.stringify(next).includes(raw.receipt));
+   }else{
+    A.throws(()=>f.closeAttempt(name,4),{code:'mock_not_closable'});
+    A(!f.project().cards.some(x=>x.state==='accepted'));
+   }
+   f.policy(name,{canInspectMockWait:false});
+   A.throws(()=>peek(),{code:'mock_wait_not_authorized'});
+   A.throws(()=>f.host(null).j.inspectMockWait('host',slot(name)),{code:'mock_egress_disabled'});
+  }finally{f.close();}
+ }
+});
+
+test('waiting-state fails closed on release-policy change and does not predict a newer attempt',()=>{
+ let change=false,n=0;
+ const f=setup({onResolve:(a,{phase})=>phase==='mock-wait'&&change&&++n===2?{...a,authorityEpoch:'replaced'}:a});
+ try{
+  f.policy(name,{canInspectMockWait:true});
+  f.claim(name,2);f.begin(name,3);
+  const cold=f.host('unknown');
+  change=true;
+  A.throws(()=>cold.j.inspectMockWait('host',slot(name)),{code:'mock_wait_grant_changed'});
+  change=false;
+  const originalWorker={scope,role:'worker',subject:base(name).profile.worker};
+  A(cold.j.append({auth:originalWorker,at:10,expectedVersion:4,command:{id:'pending-suspended',type:'uncertain',task:name,fence:1}}).committed);
+  A.deepEqual(cold.j.inspectMockWait('host',slot(name)),{status:'waiting_review',simulation:true});
+  f.time(11);A(f.closeAttempt(name,5).simulation);
+  A(f.claim(name,6,{id:'replacement-claim',at:12}).committed);
+  A(cold.j.beginChoice('host',{...slot(name),fence:2,id:'replacement-begin',at:13,expectedVersion:7}).committed);
+  f.time(13);
+  A.deepEqual(cold.j.inspectMockWait('host',slot(name)),{status:'closed_original',simulation:true});
+  A.deepEqual(cold.j.inspectMockWait('host',{...slot(name),fence:2}),{status:'waiting_local',simulation:true});
+  f.one.db.prepare("UPDATE lab_coord_mock_closure SET close_v=1 WHERE board=? AND task=? AND fence=?").run(scope,name,1);
+  A.throws(()=>cold.j.inspectMockWait('host',slot(name)),{code:'mock_wait_corrupt'});
+ }finally{f.close();}
 });

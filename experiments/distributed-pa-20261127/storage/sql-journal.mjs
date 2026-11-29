@@ -2,7 +2,7 @@
 // serialized, all-or-nothing transaction implementation. No credentials, body,
 // notifications or network requests are persisted here.
 import {createHash} from 'node:crypto';
-import {attemptKey,BoardConflict,createJournal,decide,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
+import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
 import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egress.mjs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
@@ -104,6 +104,41 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   const {row}=mockSlot(request,input,'mock-readback');
   return mock.project(row);
  });
+ // No provider IO, polling timer, release, or replay. Query only the
+ // original local record and, if needed, its exact point in the journal.
+ const inspectMockWait=(request,input)=>transactionSync(()=>{
+  if(!mock)throw new BoardConflict('mock_egress_disabled');
+  const {scope,task,alias,fence}=input;
+  const grant=()=>{
+   const a=identity(request,{scope,task,alias,phase:'mock-wait'});
+   if(a.canInspectMockWait!==true||!valid(a.authorityEpoch))throw new BoardConflict('mock_wait_not_authorized');
+   return a;
+  };
+  const a=grant();
+  const reviewer=a.auth.subject,epoch=a.authorityEpoch;
+  const row=mock.read({scope,task,alias,fence,reviewer});
+  let status='no_local_record';
+  if(row){
+   const j=read(scope),begin=j.events[row.begin_v-1];
+   if(begin?.command.type!=='begin'||begin.command.task!==task||begin.command.fence!==fence)
+    throw new BoardConflict('mock_wait_corrupt');
+   const recorded=j.events.find(e=>e.version>row.begin_v&&e.command.type==='mock_received'&&e.command.task===task&&e.command.fence===fence);
+   if(recorded&&(row.state!=='accepted'||recorded.subject!==reviewer||recorded.command.receipt!==row.receipt))
+    throw new BoardConflict('mock_wait_corrupt');
+   if(row.state==='closed_no_send'){
+    const close=j.events[row.close_v-1];
+    if(close?.command.type!=='mock_close'||close.command.task!==task||close.command.fence!==fence||close.subject!==reviewer)
+     throw new BoardConflict('mock_wait_corrupt');
+    status='closed_original';
+   }else if(row.state==='accepted')status=recorded?'receipt_recorded':'receipt_available';
+   else if(row.state==='unknown')status='delivery_unknown';
+   else if(row.state==='pending')status=mockWaitingPhase(j,{auth:a.auth,task,fence,at:mock.clock()});
+   else throw new BoardConflict('mock_wait_corrupt');
+  }
+  const current=grant();
+  if(current.auth.subject!==reviewer||current.authorityEpoch!==epoch)throw new BoardConflict('mock_wait_grant_changed');
+  return {status,simulation:true};
+ });
  const consumeMockEgress=(request,input)=>transactionSync(()=>{
   const {a,slot,row}=mockSlot(request,input,'mock-consume');
   if(!row)throw new BoardConflict('mock_egress_not_armed');
@@ -193,5 +228,5 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   return [...sql.exec('SELECT v, phase, task FROM lab_coord_outbox WHERE board=? AND v>? ORDER BY v LIMIT ?',board,after,limit)]
    .map(row=>({version:row.v,phase:row.phase,task:row.task}));
  });
- return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult});
+ return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult});
 }
