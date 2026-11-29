@@ -48,7 +48,14 @@ if(zero.length!==4||zero.some((f,i)=>!qKeys(f,'brief,case,coverageCount,matchCou
  f.brief!==(i===3?'ready':'blocked')||f.coverageCount!==(i>=2?3:null)||f.matchCount!==(i>=2?0:null)))
  throw Error('Bounded-zero replay must distinguish evidence states and lock scope');
 const zeroCode='const verifiedBoundedZeroReplay='+JSON.stringify(zero)+';\n';
-const code=zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const media=JSON.parse(get('./verified-wiro-media-replay.json'));
+const mediaCases=[['unavailable','artifact_unavailable'],['replaced','media_scope_unproven'],
+ ['restored','awaiting_coordinator_review'],['revoked','scope_unproven']];
+if(media.length!==4||media.some((f,i)=>!qKeys(f,'decision,phase')||
+ !mediaCases[i].every((v,j)=>v===[f.phase,f.decision][j])))
+ throw Error('Wiro media replay must contain only the original fixture observations');
+const mediaCode='const verifiedWiroMediaReplay='+JSON.stringify(media)+';\n';
+const code=mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

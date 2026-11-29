@@ -13,6 +13,11 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  .board:has(#zero-arena:not([hidden])) #steps,#zero-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
  #zero-rail>.sync-tile:last-child{grid-column:1/-1}
 }
+.board:has(#wiro-rail[data-mode=media]) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:540px){
+ .board:has(#wiro-rail[data-mode=media]) #steps,#wiro-rail[data-mode=media]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wiro-rail[data-mode=media]>.sync-tile:last-child{grid-column:1/-1}
+}
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
 <section class="board"><header><div><h2>调度回放</h2><small id="clock"></small></div><span class="place">模拟数据 · 无联网</span></header>
@@ -34,6 +39,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="boundedZero">查完零命中，还是查询没做完？</option>
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
+<option value="wiroMedia">Wiro：附件链接失效后，怎么找回原件？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
 <nav id="steps" class="step" aria-label="回放步骤"></nav><p id="caption" class="note" aria-live="polite"></p>
@@ -52,11 +58,12 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
 <section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
-<section id="wiro-arena" hidden><h2>原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
+<section id="wiro-arena" hidden><h2 id="wiro-heading">原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
 <p class="footer">回放使用本地测试记录。示例席位和批准不调用外部服务，也不会改动线上 Rivule。</p>
 </section></main>
 <script>
+const verifiedWiroMediaReplay=[{"phase":"unavailable","decision":"artifact_unavailable"},{"phase":"replaced","decision":"media_scope_unproven"},{"phase":"restored","decision":"awaiting_coordinator_review"},{"phase":"revoked","decision":"scope_unproven"}];
 const verifiedBoundedZeroReplay=[{"case":"missing","state":"artifact_unavailable","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"truncated","state":"search_incomplete","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"reported","state":"awaiting_coordinator_review","coverageCount":3,"matchCount":0,"brief":"blocked","merge":"blocked"},{"case":"accepted","state":"accepted_bounded_zero","coverageCount":3,"matchCount":0,"brief":"ready","merge":"blocked"}];
 const verifiedWaitCompareReplay=[{"status":"waiting_local","merge":"blocked"},{"status":"expired_wait_review","merge":"blocked"},{"status":"delivery_unknown","merge":"blocked"},{"status":"receipt_available","merge":"blocked"}];
 const verifiedReviewQueueReplay=[{"phase":"priority","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"revoked","queue":null},{"phase":"peer","queue":{"pending":[{"task":"source","waitingDirectTasks":2},{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"blocked","merge":"blocked"}},{"phase":"accepted","queue":{"pending":[{"task":"independent","waitingDirectTasks":0}],"deliveryUnknown":1,"briefing":"ready","merge":"blocked"}}];
@@ -539,6 +546,7 @@ const tracks={
  boundedZero:{phases:verifiedBoundedZeroReplay,labels:['找不到原件','检索被截断','查完零命中','主 Agent 验收'],zeroOnly:true,defaultStep:2},
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
+ wiroMedia:{phases:verifiedWiroMediaReplay,labels:['链接失效','错件被拒','找回原件','授权已撤'],evidenceOnly:true,mediaOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
   names:{'cn-notes':'国内原件核对','overseas-a':'国际材料原文 A','overseas-b':'国际材料原文 B',editorial:'两份公开材料合稿'},
@@ -552,6 +560,8 @@ function loadTrack(key){
  track=tracks[key]??tracks.qwen;
  buttons=track.labels.map((s,i)=>{const b=node('button',String(i+1)+' · '+s);b.type='button';b.onclick=()=>render(i);return b});
  $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
+ $('wiro-rail').setAttribute('data-mode',track.mediaOnly?'media':'signal');
+ $('wiro-heading').textContent=track.mediaOnly?'同一笔原单：附件恢复对照':'原单证据核对';
  $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
  $('wait-arena').hidden=!track.waitOnly;if(!track.waitOnly)$('wait-rail').replaceChildren();
  $('review-arena').hidden=!track.queueOnly;
@@ -753,6 +763,27 @@ function renderWiro(f,i){
   railTile('原单核查',proof,candidate?'待验收':'未交稿',candidate?'steady':'lag'),
   railTile('合稿状态','仍锁定',candidate?'等主 Agent 验收':'无可验收的原单产物','lag'));
 }
+const mediaCopy={
+ unavailable:['原件暂不可取','有完成记录，附件已失效','沿原单找已留存的副本；不重派。'],
+ replaced:['副本核对失败','副本与原件不符','核对内容及原单归属，不拿替换件交稿。'],
+ restored:['核回原件','同一原单，内容一致','只进入待验收，仍由主 Agent 审核。']
+};
+function renderMedia(f,i){
+ const rail=$('wiro-rail');
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='同一原单 · '+String(i+1)+'/'+track.phases.length;
+ if(f.decision==='scope_unproven'){
+  $('caption').textContent='本窗口的查看授权已撤，原单卡片已清除。';
+  rail.replaceChildren();
+  return;
+ }
+ const [state,proof,next]=mediaCopy[f.phase],candidate=f.decision==='awaiting_coordinator_review';
+ $('caption').textContent=next;
+ rail.replaceChildren(
+  railTile('原单附件',state,proof,candidate?'steady':'lag'),
+  railTile('主 Agent',candidate?'待验收':'暂无可验收产物','只核对原单','steady'),
+  railTile('合稿状态','仍锁定','需独立验收','lag'));
+}
 function renderReviewQueue(f,i){
  const q=f.queue;$('lanes').hidden=true;$('access-lock').hidden=true;
  $('review-lock').hidden=!!q;
@@ -800,6 +831,7 @@ function renderZero(f,i){
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.zeroOnly){renderZero(f,i);return;}
  if(track.waitOnly){renderWait(f,i);return;}
+ if(track.mediaOnly){renderMedia(f,i);return;}
  if(track.evidenceOnly){renderWiro(f,i);return;}
  if(track.queueOnly){renderReviewQueue(f,i);return;}
  $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.postRun?postRunCopy[f.postRun.phase][3]:f.label;

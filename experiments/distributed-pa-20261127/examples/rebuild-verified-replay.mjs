@@ -19,6 +19,7 @@ for(const [file,pattern,marker,target,count] of [
  ['coordinator-catchup','R13 review queue offline replay','RIVULE_REVIEW_QUEUE_REPLAY','review-queue',4],
  ['bounded-search-review-fixture','only explicit main-agent','RIVULE_BOUNDED_ZERO_REPLAY','bounded-zero',4],
  ['wiro-readback-fixture','Wiro offline evidence replay','RIVULE_WIRO_REPLAY','wiro',5],
+ ['wiro-readback-fixture','Wiro media can disappear','RIVULE_WIRO_MEDIA_REPLAY','wiro-media',4],
  ['mcp-skill-board-fixture','MCP offline board replay','RIVULE_SKILL_REPLAY','skill',5],
  ['mcp-skill-board-fixture','MCP post-run artifact board replay','RIVULE_MCP_POSTRUN_REPLAY','mcp-postrun',5],
 ]){

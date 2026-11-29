@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -221,4 +221,19 @@ for(const [i,status,proof,brief] of [
  A.equal(zero.children[2].children[1].textContent,brief);
 }
 elements.scenario.onchange({target:{value:'waitCompare'}});A(elements['zero-arena'].hidden);A.equal(zero.children.length,0);A(!elements['wait-arena'].hidden);
-console.log(JSON.stringify({scenarios:18,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+elements.scenario.onchange({target:{value:'wiroMedia'}});
+A(!elements['wiro-arena'].hidden);A(elements.lanes.hidden);
+A.equal(wiro.attrs['data-mode'],'media');
+for(const [i,state,review] of [[0,'原件暂不可取','暂无可验收产物'],[1,'副本核对失败','暂无可验收产物'],[2,'核回原件','待验收']]){
+ elements.steps.children[i].onclick();
+ A.equal(wiro.children[0].children[1].textContent,state);
+ A.equal(wiro.children[1].children[1].textContent,review);
+ A.equal(wiro.children[2].children[1].textContent,'仍锁定');
+ A.equal(elements.steps.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
+}
+elements.steps.children[3].onclick();A.equal(wiro.children.length,0);A.match(elements.caption.textContent,/授权已撤/);
+elements.scenario.onchange({target:{value:'wiro'}});
+A.equal(wiro.attrs['data-mode'],'signal');
+A.equal(elements['wiro-heading'].textContent,'原单证据核对');
+A.equal(wiro.children[1].children[1].textContent,'原单仍在执行');
+console.log(JSON.stringify({scenarios:19,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

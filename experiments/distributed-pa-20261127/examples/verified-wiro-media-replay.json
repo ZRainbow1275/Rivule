@@ -1,0 +1,18 @@
+[
+  {
+    "phase": "unavailable",
+    "decision": "artifact_unavailable"
+  },
+  {
+    "phase": "replaced",
+    "decision": "media_scope_unproven"
+  },
+  {
+    "phase": "restored",
+    "decision": "awaiting_coordinator_review"
+  },
+  {
+    "phase": "revoked",
+    "decision": "scope_unproven"
+  }
+]

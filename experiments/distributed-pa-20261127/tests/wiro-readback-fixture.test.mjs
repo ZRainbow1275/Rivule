@@ -119,7 +119,17 @@ test('Wiro media can disappear after the original finished, without releasing re
   const v=classify({...f,mediaObservation:{...observer,localArtifact:{...captured,...change}}});
   assert.deepEqual(v,{state:'media_scope_unproven'});
  }
+ const replaced=classify({...f,mediaObservation:{...observer,localArtifact:{...captured,bytes:Buffer.from('unrelated replacement')}}});
+ const restored=classify({...f,mediaObservation:{...observer,localArtifact:captured}});
  f.reads.audit.policyCurrent=false;
- assert.deepEqual(classify({...f,mediaObservation:{...observer,localArtifact:captured}}),{state:'scope_unproven'});
+ const noAccess=classify({...f,mediaObservation:{...observer,localArtifact:captured}});
+ assert.deepEqual(noAccess,{state:'scope_unproven'});
+ const frames=[
+  ['unavailable',result],['replaced',replaced],['restored',restored],['revoked',noAccess],
+ ].map(([phase,outcome])=>({phase,decision:outcome.state}));
+ assert.deepEqual(frames.map(x=>x.decision),['artifact_unavailable','media_scope_unproven','awaiting_coordinator_review','scope_unproven']);
+ const serialized=JSON.stringify(frames);
+ assert.doesNotMatch(serialized,/[a-f0-9]{32}|digest|fixture|guid|http|bytes|session|token|receipt/i);
+ if(process.env.RIVULE_WIRO_MEDIA_REPLAY==='1')console.log('RIVULE_WIRO_MEDIA_REPLAY:'+serialized);
  assert.doesNotMatch(JSON.stringify(result),/digest|guid|retry|receipt|http/i);
 });
