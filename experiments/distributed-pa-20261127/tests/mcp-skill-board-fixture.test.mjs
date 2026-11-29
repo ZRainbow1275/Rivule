@@ -151,6 +151,44 @@ test('post-run declaration changes cannot re-run or change the original result',
  A.equal(c.bridge.acceptArtifact(req.request,{...target,seenArtifact:out.artifact}).phase,'accepted');
  A.equal(c.count(),1);
 });
+test('MCP post-run artifact board replay separates declaration changes, byte replacement and acceptance',t=>{
+ const f=fixture(t), h=f.h, approved=f.approve(), frames=[];
+ function frame(db,phase){
+  const {schema,scope,asOfVersion,cards}=db.view();
+  frames.push({schema,scope,asOfVersion,cards:cards.map(({task,state,worker,taskVersion,dependencies})=>({task,state,worker,taskVersion,
+   dependencies:dependencies.map(({task,state})=>({task,state}))})),postRun:{phase,runs:db.count()}});
+  A.equal(db.count(),1);
+  A.equal(card(db,'merge').state,phase==='accepted'?'ready':'blocked');
+ }
+ const out=run(h,approved);A.equal(out.phase,'result_for_review');frame(h,'submitted');
+ const cold=f.open(), target={fence:1,reportVersion:7,expectedVersion:7,seenArtifact:out.artifact};
+ const changed={...approved,declaration:{...req.declaration,tool:{...req.declaration.tool,
+  outputSchema:{...req.declaration.tool.outputSchema,additionalProperties:true}}}};
+ A.equal(cold.bridge.inspect(changed).phase,'discovery_only');
+ A.equal(cold.bridge.propose(changed).reason,'tool_review_required');
+ A.equal(run(cold,changed,{expectedVersion:7}).reason,'tool_review_required');
+ frame(cold,'declaration_changed');
+ const patch=cold.db.prepare('UPDATE lab_mcp_artifact_v1 SET bytes=?');
+ const original=cold.db.prepare('SELECT bytes FROM lab_mcp_artifact_v1').get().bytes;
+ // Test-only corruption injection. No UI or production operation replaces bytes.
+ patch.run(Buffer.from('{"count":3}'));
+ A.equal(cold.bridge.readArtifact(req.request,target).reason,'artifact_unverified');
+ A.equal(cold.bridge.acceptArtifact(req.request,target).reason,'artifact_unverified');
+ frame(cold,'replacement_rejected');
+ patch.run(original);
+ f.rights(['skill:fixture:accept']);
+ const fresh=f.open(), artifact=fresh.bridge.readArtifact(req.request,target);
+ A.equal(artifact.phase,'artifact_ready_for_review');A.equal(artifact.artifact,out.artifact);
+ frame(fresh,'original_verified');
+ A.deepEqual(fresh.bridge.acceptArtifact(req.request,target),{phase:'accepted',version:8,duplicate:false});
+ A.deepEqual(cold.bridge.acceptArtifact(req.request,target),{phase:'accepted',version:8,duplicate:true});
+ frame(fresh,'accepted');
+ A.deepEqual(frames.map(x=>x.asOfVersion),[7,7,7,7,8]);
+ A.equal(fresh.board.outboxAfter(scope).filter(x=>x.phase==='accept').length,1);
+ const serialized=JSON.stringify(frames);
+ A.doesNotMatch(serialized,/[a-f0-9]{64}|inputDigest|schemaPin|fixture-main|(?:bytes|receipt|approvalId|operation|count|reportVersion|fence)"/i);
+ if(process.env.RIVULE_MCP_POSTRUN_REPLAY==='1')console.log('RIVULE_MCP_POSTRUN_REPLAY:'+serialized);
+});
 test('failure to store exact bytes rolls back original spend, board events and outbox',t=>{
  const f=fixture(t),h=f.h,approval=f.approve();
  h.db.exec("CREATE TRIGGER fail_artifact BEFORE INSERT ON lab_mcp_artifact_v1 BEGIN SELECT RAISE(ABORT, 'fixture artifact failure'); END;");

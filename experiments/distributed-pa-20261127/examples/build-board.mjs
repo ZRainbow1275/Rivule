@@ -16,7 +16,15 @@ if(wiro.length!==wiroCases.length||wiro.some((f,i)=>
  JSON.stringify([f.phase,f.decision,f.readRequests])!==JSON.stringify(wiroCases[i])))
  throw Error('Wiro replay must contain only verified decisions and counts');
 const wiroCode='const verifiedWiroReplay='+JSON.stringify(wiro)+';\n';
-const code=wiroCode+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const postRun=JSON.parse(get('./verified-mcp-postrun-replay.json'));
+const expectedPostRun=['submitted','declaration_changed','replacement_rejected','original_verified','accepted'];
+if(postRun.length!==5||postRun.some((f,i)=>
+ Object.keys(f).sort().join(',')!=='asOfVersion,cards,postRun,schema,scope'||f.scope!=='skill-rehearsal'||
+ f.asOfVersion!==(i===4?8:7)||f.cards.length!==3||Object.keys(f.postRun).sort().join(',')!=='phase,runs'||
+ f.postRun.phase!==expectedPostRun[i]||f.postRun.runs!==1||
+ f.cards.find(c=>c.task==='merge')?.state!==(i===4?'ready':'blocked')))
+ throw Error('Post-run replay must preserve the original approved result');
+const code=wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

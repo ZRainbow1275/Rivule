@@ -17,6 +17,7 @@ for(const [file,pattern,marker,target,count] of [
  ['coordinator-catchup','R08 offline revoked view','RIVULE_ACCESS_REPLAY','access',5],
  ['wiro-readback-fixture','Wiro offline evidence replay','RIVULE_WIRO_REPLAY','wiro',5],
  ['mcp-skill-board-fixture','MCP offline board replay','RIVULE_SKILL_REPLAY','skill',5],
+ ['mcp-skill-board-fixture','MCP post-run artifact board replay','RIVULE_MCP_POSTRUN_REPLAY','mcp-postrun',5],
 ]){
  const source=fileURLToPath(new URL('../tests/'+file+'.test.mjs',import.meta.url));
  const t=spawnSync(process.execPath,['--no-warnings','--test','--test-name-pattern='+pattern,source],

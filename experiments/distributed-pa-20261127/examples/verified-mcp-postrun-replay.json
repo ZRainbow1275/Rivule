@@ -1,0 +1,187 @@
+[
+  {
+    "schema": 1,
+    "scope": "skill-rehearsal",
+    "asOfVersion": 7,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "worker": null,
+        "taskVersion": 3,
+        "dependencies": [
+          {
+            "task": "registry-summary",
+            "state": "reported"
+          }
+        ]
+      },
+      {
+        "task": "peer",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 2,
+        "dependencies": []
+      },
+      {
+        "task": "registry-summary",
+        "state": "reported",
+        "worker": "local-fixture-tool",
+        "taskVersion": 7,
+        "dependencies": []
+      }
+    ],
+    "postRun": {
+      "phase": "submitted",
+      "runs": 1
+    }
+  },
+  {
+    "schema": 1,
+    "scope": "skill-rehearsal",
+    "asOfVersion": 7,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "worker": null,
+        "taskVersion": 3,
+        "dependencies": [
+          {
+            "task": "registry-summary",
+            "state": "reported"
+          }
+        ]
+      },
+      {
+        "task": "peer",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 2,
+        "dependencies": []
+      },
+      {
+        "task": "registry-summary",
+        "state": "reported",
+        "worker": "local-fixture-tool",
+        "taskVersion": 7,
+        "dependencies": []
+      }
+    ],
+    "postRun": {
+      "phase": "declaration_changed",
+      "runs": 1
+    }
+  },
+  {
+    "schema": 1,
+    "scope": "skill-rehearsal",
+    "asOfVersion": 7,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "worker": null,
+        "taskVersion": 3,
+        "dependencies": [
+          {
+            "task": "registry-summary",
+            "state": "reported"
+          }
+        ]
+      },
+      {
+        "task": "peer",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 2,
+        "dependencies": []
+      },
+      {
+        "task": "registry-summary",
+        "state": "reported",
+        "worker": "local-fixture-tool",
+        "taskVersion": 7,
+        "dependencies": []
+      }
+    ],
+    "postRun": {
+      "phase": "replacement_rejected",
+      "runs": 1
+    }
+  },
+  {
+    "schema": 1,
+    "scope": "skill-rehearsal",
+    "asOfVersion": 7,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "blocked",
+        "worker": null,
+        "taskVersion": 3,
+        "dependencies": [
+          {
+            "task": "registry-summary",
+            "state": "reported"
+          }
+        ]
+      },
+      {
+        "task": "peer",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 2,
+        "dependencies": []
+      },
+      {
+        "task": "registry-summary",
+        "state": "reported",
+        "worker": "local-fixture-tool",
+        "taskVersion": 7,
+        "dependencies": []
+      }
+    ],
+    "postRun": {
+      "phase": "original_verified",
+      "runs": 1
+    }
+  },
+  {
+    "schema": 1,
+    "scope": "skill-rehearsal",
+    "asOfVersion": 8,
+    "cards": [
+      {
+        "task": "merge",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 3,
+        "dependencies": [
+          {
+            "task": "registry-summary",
+            "state": "accepted"
+          }
+        ]
+      },
+      {
+        "task": "peer",
+        "state": "ready",
+        "worker": null,
+        "taskVersion": 2,
+        "dependencies": []
+      },
+      {
+        "task": "registry-summary",
+        "state": "accepted",
+        "worker": "local-fixture-tool",
+        "taskVersion": 8,
+        "dependencies": []
+      }
+    ],
+    "postRun": {
+      "phase": "accepted",
+      "runs": 1
+    }
+  }
+]

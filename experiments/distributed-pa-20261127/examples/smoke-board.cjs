@@ -49,6 +49,18 @@ check(2,'leased','ready','blocked');
 A.equal(skill.children[0].attrs['data-kind'],'lag');
 A.equal(skill.children[1].children[2].textContent,'旧批准仍未使用');
 elements.scenario.onchange({target:{value:'muse'}});A(skill.hidden);A.equal(skill.children.length,0);
+elements.scenario.onchange({target:{value:'mcpPostRun'}});
+for(const [i,label,rev,state] of [[0,'原单已交',7,'blocked'],[1,'发现新版',7,'blocked'],
+ [2,'替换件被拒',7,'blocked'],[3,'核回原件',7,'blocked'],[4,'验收通过',8,'ready'],[1,'发现新版',7,'blocked']]){
+ check(i,state==='ready'?'accepted':'reported','ready',state);
+ A(!skill.hidden);A.equal(skill.children[0].children[1].textContent,label);
+ A.equal(skill.children[1].children[1].textContent,'1 次');
+ A.equal(skill.children[2].children[2].textContent,state==='ready'?'原件已验收':'合稿仍锁定');
+ A(elements.clock.textContent.startsWith('记录修订 '+rev+' ·'));
+}
+elements.scenario.onchange({target:{value:'skill'}});
+check(2,'leased','ready','blocked');A.equal(skill.children[1].children[2].textContent,'旧批准仍未使用');
+elements.scenario.onchange({target:{value:'muse'}});A(skill.hidden);A.equal(skill.children.length,0);
 const access=elements['access-rail'];
 A(access.hidden);
 elements.scenario.onchange({target:{value:'access'}});
@@ -165,4 +177,4 @@ A.equal(wiro.children[0].children[2].textContent,'合并为 1 次原单核查');
 elements.scenario.onchange({target:{value:'qwen'}});
 A.equal(elements['wiro-arena'].hidden,true);A.equal(wiro.children.length,0);A.equal(elements.lanes.hidden,false);
 A.doesNotMatch(html,/[a-f0-9]{8}-bbbb-cccc-dddd-eeeeffff000[01]|only-this-session|task-nonce-test|forged result/);
-console.log(JSON.stringify({scenarios:14,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+console.log(JSON.stringify({scenarios:15,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

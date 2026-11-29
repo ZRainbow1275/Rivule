@@ -23,6 +23,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="receipt">重启只找回原单回执</option>
 <option value="settled">迟到的失败回包</option>
 <option value="skill">MCP 工具变更，旧批准暂停</option>
+<option value="mcpPostRun">MCP 执行后：工具变了，原件还能验收吗？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
@@ -92,6 +93,10 @@ const tracks={
   names:{'registry-summary':'统计示例入口',peer:'独立任务',merge:'合稿'},
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 工具与 Skill','独立任务'],defaultStep:0},
+ mcpPostRun:{phases:verifiedMcpPostRunReplay,labels:['原单已交','出现新版','替换件被拒','核回原件','确认验收'],
+  names:{'registry-summary':'统计示例入口',peer:'独立任务',merge:'合稿'},
+  workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
+  headings:['MCP 原交稿','独立任务'],defaultStep:0},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
@@ -129,7 +134,22 @@ const skillStates={
  result_for_review:['待验收','仅运行已审核版本','批准已使用'],
  accepted:['已验收','主 Agent 已复核','批准已使用']
 };
-function skillRail(sample){
+const postRunCopy={
+ submitted:['原单已交','按审核过的版本执行','待验收','原交稿已入账，合稿先等。'],
+ declaration_changed:['发现新版','新版另行审核','原单仍待验收','工具换了声明，只影响以后的执行。原任务不重跑，原交稿保留。'],
+ replacement_rejected:['替换件被拒','名字一样，内容不同','暂不能验收','同名不代表同一份产物。原件没核到之前，不能放行合稿。'],
+ original_verified:['核回原件','与原交稿一致','待主 Agent 验收','重新打开后查到了与原交稿一致的原件。读取不是验收。'],
+ accepted:['验收通过','确认的是原交稿','可以合稿','主 Agent 验收原件，合稿解锁。重复确认不另写记录。']
+};
+function skillRail(sample,postRun){
+ if(postRun){
+  const rail=$('skill-rail'),[title,detail,review]=postRunCopy[postRun.phase];
+  rail.hidden=false;
+  rail.replaceChildren(railTile('原单状态',title,detail,postRun.phase==='replacement_rejected'?'lag':'steady'),
+   railTile('本地执行',postRun.runs+' 次','不重跑原单','steady'),
+   railTile('合稿条件',review,postRun.phase==='accepted'?'原件已验收':'合稿仍锁定',postRun.phase==='accepted'?'steady':'lag'));
+  return;
+ }
  const rail=$('skill-rail');rail.hidden=!sample;
  if(!sample){rail.replaceChildren();return;}
  const [title,detail,approval]=skillStates[sample.phase];
@@ -288,9 +308,9 @@ function renderWiro(f,i){
   railTile('原单核查',proof,candidate?'待验收':'未交稿',candidate?'steady':'lag'),
   railTile('合稿状态','仍锁定',candidate?'等主 Agent 验收':'无可验收的原单产物','lag'));
 }
-function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.evidenceOnly){renderWiro(f,i);return;}
- $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.label;
+ $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.postRun?postRunCopy[f.postRun.phase][3]:f.label;
  for(const id of ['cn','foreign','join'])$(id).replaceChildren();
  const visibleLabels=new Map(f.cards.map(item=>[item.task,visibleTaskStatus(f,item)]));
  for(const item of f.cards){const a=node('article','');a.className=item.state;
