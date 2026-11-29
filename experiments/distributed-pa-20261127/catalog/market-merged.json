@@ -4286,6 +4286,33 @@
     ]
   },
   {
+    "id": "wiro-hosted-agent",
+    "name": "Wiro Agents（托管）",
+    "type": "platform",
+    "market": "global",
+    "reviewed": "2026-11-29",
+    "routes": [
+      {
+        "mode": "push",
+        "stage": "documented",
+        "effect": "research-public-text",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://wiro.ai/docs/agent-overview/",
+      "https://wiro.ai/docs/agent-messaging/",
+      "https://wiro.ai/docs/agent-webhooks",
+      "https://wiro.ai/docs/authentication/"
+    ],
+    "limits": [
+      "官方 REST 派工返回原消息 GUID 与运行令牌。按实例与会话查 History，再按原 GUID 查 Detail。回调只作查证提示；平台代答、模型切换标记、另一个 GUID 后到的消息都不当作原单交付。",
+      "Rivule 仅离线验证原单对账，没有实际发送器。未绑定真实账号；待核专用实例、凭据权限、处理地、留存和费用。未验收的产物不参与合稿，找不到原回执不自动重发。",
+      "列入国际托管候选；实际服务端、模型及连接器的数据处理地点另核。",
+      "API 派工"
+    ]
+  },
+  {
     "id": "zapia",
     "name": "Zapia",
     "type": "consumer",

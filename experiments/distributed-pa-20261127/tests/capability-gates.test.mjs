@@ -26,3 +26,15 @@ test('docs with credentials, duplicate names on one route, or scopes mismatch re
  A.throws(()=>validateCatalog([{...row,routes:[row.routes[0],row.routes[0]]}]));
  A.equal(gateRoute({row,mode:'push',binding:{...binding,costReviewed:false},approval}).state,'needs_scope_or_budget_review');
 });
+test('Wiro readback fixture does not certify an end-to-end dispatch route', async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const matrix=JSON.parse(await readFile(new URL('../catalog/market-merged.json',import.meta.url),'utf8'));
+ const wiro=validateCatalog(matrix).get('wiro-hosted-agent');
+ A.equal(wiro.market,'global');
+ A.deepEqual(wiro.routes,[{mode:'push',stage:'documented',effect:'research-public-text',liveTested:false}]);
+ A.match(wiro.limits.join(' '),/仅离线验证原单对账，没有实际发送器/);
+ A.equal(gateRoute({row:wiro,mode:'push'}).state,'needs_bound_account');
+ const candidate={...binding,product:wiro.id};
+ A.equal(gateRoute({row:wiro,mode:'push',binding:{...candidate,regions:['sg']},approval}).state,'needs_data_region_review');
+ A.equal(gateRoute({row:wiro,mode:'push',binding:candidate,approval}).state,'needs_adapter_tests');
+});
