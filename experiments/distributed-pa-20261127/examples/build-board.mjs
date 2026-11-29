@@ -36,7 +36,12 @@ if(queue.length!==4||queue.some((f,i)=>!qKeys(f,'phase,queue')||
    item.task!==(i!==3&&j===0?'source':'independent')||item.waitingDirectTasks!==(item.task==='source'?2:0)))))
  throw Error('Review queue replay must use the authorized worklist and expose no data in the revoked frame');
 const qCode='const verifiedReviewQueueReplay='+JSON.stringify(queue)+';\n';
-const code=qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const wait=JSON.parse(get('./verified-wait-compare-replay.json'));
+const waitStatuses=['waiting_local','expired_wait_review','delivery_unknown','receipt_available'];
+if(wait.length!==waitStatuses.length||wait.some((f,i)=>!qKeys(f,'merge,status')||
+ f.status!==waitStatuses[i]||f.merge!=='blocked'))throw Error('Wait replay must export only the observed states');
+const waitCode='const verifiedWaitCompareReplay='+JSON.stringify(wait)+';\n';
+const code=waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

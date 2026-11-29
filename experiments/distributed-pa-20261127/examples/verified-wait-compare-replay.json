@@ -1,0 +1,18 @@
+[
+  {
+    "status": "waiting_local",
+    "merge": "blocked"
+  },
+  {
+    "status": "expired_wait_review",
+    "merge": "blocked"
+  },
+  {
+    "status": "delivery_unknown",
+    "merge": "blocked"
+  },
+  {
+    "status": "receipt_available",
+    "merge": "blocked"
+  }
+]

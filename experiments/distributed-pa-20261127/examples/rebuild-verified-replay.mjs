@@ -11,6 +11,7 @@ for(const [file,pattern,marker,target,count] of [
  ['reviewed-mock-egress','mock egress offline board','RIVULE_MOCK_EGRESS_REPLAY','egress',4],
  ['reviewed-mock-egress','mock closure offline board','RIVULE_MOCK_CLOSURE_REPLAY','closure',4],
  ['reviewed-mock-egress','mock receipt offline board','RIVULE_MOCK_RECEIPT_REPLAY','receipt',4],
+ ['reviewed-mock-egress','R17 cold wait comparison','RIVULE_WAIT_COMPARE_REPLAY','wait-compare',4],
  ['reviewed-mock-egress','expired mock result reads only','RIVULE_MOCK_ARTIFACT_REPLAY','artifact',4],
  ['dispatch-preview','offline seat preview','RIVULE_DISPATCH_PREVIEW','dispatch',4],
  ['settled-delivery','settled offline board','RIVULE_SETTLED_REPLAY','settled',4],

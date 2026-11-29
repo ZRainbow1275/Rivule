@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-rail','review-arena','review-worklist','review-next','review-lock'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -190,4 +190,19 @@ A.equal(afterQueue.children[2].children[1].textContent,'仍锁定');
 elements.scenario.onchange({target:{value:'wiro'}});A(elements['review-arena'].hidden);A.equal(queue.children.length,0);
 elements.scenario.onchange({target:{value:'qwen'}});A.equal(elements.lanes.hidden,false);
 A.doesNotMatch(html,/[a-f0-9]{8}-bbbb-cccc-dddd-eeeeffff000[01]|only-this-session|task-nonce-test|forged result/);
-console.log(JSON.stringify({scenarios:16,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+const wait=elements['wait-rail'];
+elements.scenario.onchange({target:{value:'waitCompare'}});
+A(!elements['wait-arena'].hidden);A(elements.lanes.hidden);
+A.equal(wait.children[0].children[1].textContent,'租约已到期');
+for(const [i,label,next] of [
+ [0,'仍在等待','保留原尝试'],[2,'送达结果未知','核对原回执，别重发'],
+ [3,'找到本地回执','另一步记回原单'],[1,'租约已到期','先核对原尝试']
+]){
+ elements.steps.children[i].onclick();
+ A.equal(wait.children[0].children[1].textContent,label);
+ A.equal(wait.children[1].children[1].textContent,next);
+ A.equal(wait.children[2].children[1].textContent,'仍锁定');
+ A.equal(elements.steps.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
+}
+elements.scenario.onchange({target:{value:'qwen'}});A(elements['wait-arena'].hidden);A.equal(wait.children.length,0);A(!elements.lanes.hidden);
+console.log(JSON.stringify({scenarios:17,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

@@ -586,3 +586,35 @@ test('waiting-state fails closed on release-policy change and does not predict a
   A.throws(()=>cold.j.inspectMockWait('host',slot(name)),{code:'mock_wait_corrupt'});
  }finally{f.close();}
 });
+
+test('R17 cold wait comparison only reads original attempts across four offline trials',()=>{
+ const frames=[];
+ for(const [outcome,at,status] of [
+  [null,52,'waiting_local'],[null,54,'expired_wait_review'],
+  ['unknown',54,'delivery_unknown'],['accepted',54,'receipt_available'],
+ ]){
+  const f=setup({withMerge:true});
+  try{
+   f.policy(name,{canInspectMockWait:true});
+   const origin=f.host(outcome??'accepted');
+   A(f.claim(name,3).committed);A(f.begin(name,4,origin.j).committed);
+   if(outcome)A.equal(f.consume(name,origin.j).state,outcome);
+   origin.close();
+   f.time(at);
+   const cold=f.host('accepted');
+   const before=f.project(),beforeRows=f.count();
+   const read=()=>cold.j.inspectMockWait('host',slot(name));
+   const x=read();
+   A.deepEqual(x,{status,simulation:true});
+   A.deepEqual(read(),x);
+   const after=f.project();
+   A.deepEqual(after,before);A.equal(f.count(),beforeRows);
+   A.equal(cold.db.prepare('SELECT total_changes() AS n').get().n,0);
+   A.equal(after.cards.find(c=>c.task===other).state,'ready');
+   const merge=after.cards.find(c=>c.task==='merge').state;
+   A.equal(merge,'blocked');
+   frames.push({status:x.status,merge});
+  }finally{f.close();}
+ }
+ if(process.env.RIVULE_WAIT_COMPARE_REPLAY==='1')console.log('RIVULE_WAIT_COMPARE_REPLAY:'+JSON.stringify(frames));
+});

@@ -25,6 +25,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="skill">MCP 工具变更，旧批准暂停</option>
 <option value="mcpPostRun">MCP 执行后：工具变了，原件还能验收吗？</option>
 <option value="reviewQueue">主 Agent：先验收哪份交稿？</option>
+<option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
@@ -42,6 +43,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="review-arena" hidden><h2>待验收队列</h2><p id="review-lock" role="status" hidden>这个窗口没有查看权限。</p>
 <div id="review-worklist" class="sync-rail" aria-label="待验收交稿"></div>
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
+<section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
 <section id="wiro-arena" hidden><h2>原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
 <p class="footer">回放使用本地测试记录。示例席位和批准不调用外部服务，也不会改动线上 Rivule。</p>
@@ -102,6 +104,7 @@ const tracks={
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 原交稿','独立任务'],defaultStep:0},
  reviewQueue:{phases:verifiedReviewQueueReplay,labels:['先看依赖','当前窗口撤权','另一个窗口继续','原件已验收'],queueOnly:true,defaultStep:0},
+ waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
@@ -116,6 +119,7 @@ function loadTrack(key){
  track=tracks[key]??tracks.qwen;
  buttons=track.labels.map((s,i)=>{const b=node('button',String(i+1)+' · '+s);b.type='button';b.onclick=()=>render(i);return b});
  $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
+ $('wait-arena').hidden=!track.waitOnly;if(!track.waitOnly)$('wait-rail').replaceChildren();
  $('review-arena').hidden=!track.queueOnly;
  if(!track.queueOnly){$('review-worklist').replaceChildren();$('review-next').replaceChildren();$('review-lock').hidden=true;}
  const [first,second]=track.headings??['境内独立','海外公共材料'];
@@ -327,7 +331,24 @@ function renderReviewQueue(f,i){
   railTile('下游简报',q.briefing==='ready'?'可以开始':'等来源验收','依赖一份原件',q.briefing==='ready'?'steady':'lag'),
   railTile('合稿',q.merge==='blocked'?'仍锁定':'可以开始','需全部前置验收','lag')]:[]));
 }
+const waitCopy={
+ waiting_local:['仍在等待','保留原尝试','这次查看没有查到本地回执。租约仍有效。'],
+ expired_wait_review:['租约已到期','先核对原尝试','到期只说明租约结束。先核原单，确认后再决定要不要关闭。'],
+ delivery_unknown:['送达结果未知','核对原回执，别重发','这笔已有一次派送记录，结果未知。沿用原单查回执。'],
+ receipt_available:['找到本地回执','另一步记回原单','先把回执记回原单；合稿仍须等实际产物验收。']
+};
+function renderWait(f,i){
+ const [status,next,copy]=waitCopy[f.status];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='四个独立样例 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=copy;
+ $('wait-rail').replaceChildren(
+  railTile('冷重启读到',status,'这次只读原尝试',f.status==='receipt_available'?'steady':'lag'),
+  railTile('主 Agent 下一步',next,'回放不会执行', 'steady'),
+  railTile('合稿状态',f.merge==='blocked'?'仍锁定':'可以开始','等待产物验收','lag'));
+}
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ if(track.waitOnly){renderWait(f,i);return;}
  if(track.evidenceOnly){renderWiro(f,i);return;}
  if(track.queueOnly){renderReviewQueue(f,i);return;}
  $('clock').textContent=(f.asOfVersion===null?'窗口 A 无可见修订':'记录修订 '+f.asOfVersion)+' · '+String(i+1)+'/'+track.phases.length;$('caption').textContent=f.artifactReview?artifactCopy[f.artifactReview.phase][1]:f.readback?receiptCopy[f.readback.phase]:f.closure?closureCopy[f.closure.phase][1]:f.egress?egressCopy[f.egress.phase][1]:f.reviewed?reviewedText[f.reviewed.phase][2]:f.postRun?postRunCopy[f.postRun.phase][3]:f.label;
