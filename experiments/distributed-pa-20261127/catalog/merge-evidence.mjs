@@ -15,7 +15,7 @@ for(const spec of process.argv.slice(2)){
   const id=ids.get(item.id)||item.id;if(!id||!(item.name??item.product)||!Array.isArray(item.sources)||!item.sources.length)throw Error('incomplete provider '+id);
   const type=kindType[item.product_kind??item.surface]??'platform',route=types[item.route]??'observe';
   const stage=item.route==='retired'?'retired':['sunset','published_protocol'].includes(item.route)?'documented':route==='observe'||['reverse_candidate','pull_candidate','pull_review'].includes(item.route)?'unverified':'documented';
-  const reviewed=input.as_of??'2026-11-27';
+  const reviewed=item.reviewed??input.as_of??'2026-11-27';
   const converted={id,name:item.name??item.product,type,market,reviewed,routes:[makeRoute(route,stage)],
    official:item.sources,limits:[xtrim(item.verified_contract_zh??item.protocol),xtrim(item.activation_gate_zh??item.eligibility),xtrim(item.market_or_residency??item.boundary),xtrim(item.documented_market),evidenceLabel[item.route]].filter(Boolean)};
   const current=rows.get(id);

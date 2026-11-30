@@ -1044,15 +1044,20 @@
       "id": "gumloop",
       "name": "Gumloop Agents",
       "operator": "Gumloop",
+      "reviewed": "2026-11-30",
       "product_kind": "workspace_agent",
       "market_or_residency": "已开通的 Gumloop workspace/agent",
       "availability": "released",
       "route": "dispatch_api",
-      "verified_contract_zh": "在指定 Agent 下创建 session，带 input 才开跑；API host 的 JSON 与独立 streaming host 的 SSE 分开。",
-      "activation_gate_zh": "API key 或 OAuth；session stub 不算运行；仅经验证的来源字段可作为外部客户端归因。",
+      "verified_contract_zh": "可先建空会话，再按 queued 消息的 202 回执 ID 对照原队列及原会话。排队已存、进入会话、执行完成是三个状态；队列或历史查不到不重发。",
+      "activation_gate_zh": "独立私有会话和专用席位；关闭工具、知识源和子代理，核地域及费用。ID 必须原样匹配，历史里有答复仍未证明是原工作执行；离线夹具不发送、不自动收稿。",
       "sources": [
         "https://docs.gumloop.com/api-reference/sessions/create-session",
-        "https://forum.gumloop.com/t/does-gumloop-have-external-api-support/3573/4"
+        "https://docs.gumloop.com/api-reference/sessions/send-message",
+        "https://docs.gumloop.com/api-reference/sessions/list-queued-messages",
+        "https://docs.gumloop.com/api-reference/sessions/retrieve-session",
+        "https://docs.gumloop.com/api-reference/sessions/get-session-access",
+        "https://docs.gumloop.com/api-reference/agents/retrieve-agent-version"
       ],
       "attempt": "public_contract_review",
       "live": "not_connected"
