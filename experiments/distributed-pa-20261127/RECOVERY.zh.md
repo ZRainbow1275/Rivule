@@ -42,3 +42,5 @@ node catalog/smoke-view.cjs catalog/Rivule-PA-接入清单.html
 Dify 自托管的离线读取已接到 SQLite 调度账本，见 `docs/DIFY-WORKFLOW-BOARD.zh.md`。同一原单暂停后，另一席位仍可完成并通过验收。若之后在原工作流观察到已结束的同一次执行与准确文本，先进入待验收，不能自动合稿。默认关闭，无表单提交、重派、外网或实际 Dify 测试。同一 HTML 看板中可选「Dify 暂停等人，另一项还能做吗？」。
 
 「目标卡住了，哪一步可以先做？」按明确目标追踪未结前置。同一来源在两个分支出现时只核一次；独立简报可以先写，整稿继续等另一份材料。三帧来自真实合成 SQLite 账本；只有具独立追踪读取权的协调者可查询。见 `docs/DELIVERABLE-TRACE.zh.md`。
+
+Langflow 原单加入可选隔离守门，见 `docs/LANGFLOW-ISOLATION-PREFLIGHT.zh.md`。只从可信宿主取得同一部署和新鲜边界记录，用两次 SQLite 新快照复核撤权、换部署和换原单；本地原件指纹待主 Agent 审核。无真实 PA 发送器、网络权限、账号或 V388 改动，不改变原离线看板。
