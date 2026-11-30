@@ -35,6 +35,7 @@ const kinds = {
   claim: ['worker','leaseMs'], renew: ['fence','leaseMs'],
   begin: ['fence'], acknowledged: ['fence','receipt'], reported: ['fence','receipt','artifact'],
   delivery_hold: ['fence','deliveryState','providerRequestId'],
+  dify_checkpoint: ['fence','attestation'],
   viktor_checkpoint: ['fence','attestation'],
   mock_received: ['fence','receipt'], mock_close: ['fence'], uncertain: ['fence'], expire: ['fence'], canceled: ['fence'], failed: ['fence','receipt','evidence'],
   reconcile: ['fence','attestation'], accept: ['fence','artifact']
@@ -119,7 +120,7 @@ function fold(j) {
   return v;
 }
 function derive(v,scope,auth,c,at,context,replay=false) {
-  const owner=['add','expire','reconcile','accept','canceled','viktor_checkpoint','mock_close','mock_received'].includes(c.type);
+  const owner=['add','expire','reconcile','accept','canceled','dify_checkpoint','viktor_checkpoint','mock_close','mock_received'].includes(c.type);
   requireThat(auth.role===(owner?'coordinator':'worker'),'wrong_role');
   const t=v.tasks.get(c.task);
   if(c.type==='add') {
@@ -175,9 +176,29 @@ function derive(v,scope,auth,c,at,context,replay=false) {
     requireThat(t.state==='submitting','not_submitting');
   } else if(c.type==='reported'||c.type==='failed') {
     requireThat(t.state==='running'&&c.receipt===t.receipt,'receipt_mismatch');
+    requireThat(t.route.provider!=='dify-workflow'||c.type!=='reported','dify_checkpoint_required');
   } else if(c.type==='delivery_hold') {
     requireThat(t.route.provider==='cue'&&t.state==='submitting','not_submitting');
     requireThat((c.deliveryState==='owner_review')===(c.providerRequestId!==null),'invalid_delivery_reference');
+  } else if(c.type==='dify_checkpoint') {
+    requireThat(t.route.provider==='dify-workflow'&&['running','needs_review'].includes(t.state)&&!!t.receipt,'not_checkpointable');
+    let checkpoint;
+    if(replay) checkpoint=context.checkpoint;
+    else {
+      const x=context.attestation;
+      requireThat(plain(x)&&x.verified===true&&x.scope===scope&&x.task===t.task&&x.fence===t.fence&&
+        x.worker===t.route.worker&&x.lane===t.route.lane&&x.key===attemptKey(scope,t.task,t.fence)&&
+        x.digest===c.attestation&&x.receipt===t.receipt&&x.inputDigest===t.inputDigest,'invalid_attestation');
+      checkpoint={verdict:x.verdict,artifact:x.artifact};
+    }
+    shape(checkpoint,['verdict','artifact']);
+    if(checkpoint.verdict==='owner_input_required'){
+      requireThat(checkpoint.artifact===null&&t.deliveryState!=='owner_input_required','invalid_checkpoint');
+    }else{
+      requireThat(checkpoint.verdict==='result_verified','invalid_checkpoint');
+      digest(checkpoint.artifact);
+    }
+    return {checkpoint};
   } else if(c.type==='viktor_checkpoint') {
     requireThat(t.route.provider==='viktor-rest'&&['running','needs_review'].includes(t.state)&&
       !!t.receipt&&t.deliveryState!=='owner_input_required','not_checkpointable');
@@ -207,7 +228,7 @@ function derive(v,scope,auth,c,at,context,replay=false) {
     }
     else if(answer.verdict==='closed_not_sent'){shape(answer,['verdict']);requireThat(!t.receipt&&!t.inputReceipt,'receipt_exists');}
     else if(answer.verdict==='failure_verified'){shape(answer,['verdict','receipt','evidence']);requireThat(!t.receipt||t.receipt===answer.receipt,'receipt_mismatch');id(answer.receipt);digest(answer.evidence);}
-    else{shape(answer,['verdict','receipt','artifact']);requireThat(answer.verdict==='result_verified'&&(!t.receipt||t.receipt===answer.receipt),'receipt_mismatch');id(answer.receipt);digest(answer.artifact);}
+    else{requireThat(t.route.provider!=='dify-workflow','dify_checkpoint_required');shape(answer,['verdict','receipt','artifact']);requireThat(answer.verdict==='result_verified'&&(!t.receipt||t.receipt===answer.receipt),'receipt_mismatch');id(answer.receipt);digest(answer.artifact);}
     return {answer};
   } else if(c.type==='accept') requireThat(t.state==='reported'&&c.artifact===t.artifact,'artifact_mismatch');
   return {};
@@ -235,9 +256,9 @@ function apply(v,scope,c,meta,version,at){
       if(t.state==='submitting'&&at<t.until)t.state='running';
       else {t.state='needs_review';t.deliveryState='mock_received';}
     }
-    else if(c.type==='viktor_checkpoint'){
+    else if(['viktor_checkpoint','dify_checkpoint'].includes(c.type)){
       if(meta.checkpoint.verdict==='owner_input_required'){t.state='needs_review';t.deliveryState='owner_input_required';}
-      else{t.state='reported';t.artifact=meta.checkpoint.artifact;v.lanes.delete(t.route.lane);}
+      else{t.state='reported';t.artifact=meta.checkpoint.artifact;if(c.type==='dify_checkpoint')t.deliveryState=null;v.lanes.delete(t.route.lane);}
     }
     else if(c.type==='delivery_hold'){t.state='needs_review';t.deliveryState=c.deliveryState;t.providerRequestId=c.providerRequestId;}
     else if(c.type==='canceled'){t.state='canceled';if(t.route)v.lanes.delete(t.route.lane);}

@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 for(const [file,pattern,marker,target,count] of [
+ ['dify-board-fixture','original Dify pause','RIVULE_DIFY_REPLAY','dify',5],
  ['qwenpaw-board-fixture','QwenPaw loses response','RIVULE_BOARD_REPLAY','qwenpaw',6],
  ['viktor-board-fixture','A question survives cold restart','RIVULE_VIKTOR_REPLAY','viktor',4],
  ['coordinator-catchup','R06 offline board','RIVULE_COORDINATOR_REPLAY','coordinator',5],

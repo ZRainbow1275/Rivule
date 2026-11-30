@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail','dify-arena','dify-rail'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -236,4 +236,19 @@ elements.scenario.onchange({target:{value:'wiro'}});
 A.equal(wiro.attrs['data-mode'],'signal');
 A.equal(elements['wiro-heading'].textContent,'原单证据核对');
 A.equal(wiro.children[1].children[1].textContent,'原单仍在执行');
-console.log(JSON.stringify({scenarios:19,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+elements.scenario.onchange({target:{value:'dify'}});
+const dify=elements['dify-rail'];
+A(!elements['dify-arena'].hidden);A(elements.lanes.hidden);
+A.equal(dify.children[0].children[1].textContent,'等人工输入');
+for(const [i,main,peer,merge] of [
+ [0,'执行中','可以开始','仍锁定'],[1,'等人工输入','可以开始','仍锁定'],
+ [2,'等人工输入','已验收','仍锁定'],[3,'已交稿 · 待验收','已验收','仍锁定'],
+ [4,'已验收','已验收','可以开始'],[1,'等人工输入','可以开始','仍锁定']
+]){
+ elements.steps.children[i].onclick();
+ A.deepEqual(dify.children.map(x=>x.children[1].textContent),[main,peer,merge]);
+ A.equal(elements.steps.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
+}
+elements.scenario.onchange({target:{value:'wiroMedia'}});
+A(elements['dify-arena'].hidden);A.equal(dify.children.length,0);
+console.log(JSON.stringify({scenarios:20,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

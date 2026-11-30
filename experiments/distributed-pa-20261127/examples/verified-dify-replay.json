@@ -1,0 +1,32 @@
+[
+  {
+    "phase": "original_received",
+    "main": "running",
+    "peer": "ready",
+    "merge": "blocked"
+  },
+  {
+    "phase": "owner_input",
+    "main": "owner_input_required",
+    "peer": "ready",
+    "merge": "blocked"
+  },
+  {
+    "phase": "peer_accepted",
+    "main": "owner_input_required",
+    "peer": "accepted",
+    "merge": "blocked"
+  },
+  {
+    "phase": "original_reported",
+    "main": "reported",
+    "peer": "accepted",
+    "merge": "blocked"
+  },
+  {
+    "phase": "original_accepted",
+    "main": "accepted",
+    "peer": "accepted",
+    "merge": "ready"
+  }
+]

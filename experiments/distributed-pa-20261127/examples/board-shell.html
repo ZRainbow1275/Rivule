@@ -39,6 +39,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="boundedZero">查完零命中，还是查询没做完？</option>
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
+<option value="dify">Dify 暂停等人，另一项还能做吗？</option>
 <option value="wiroMedia">Wiro：附件链接失效后，怎么找回原件？</option>
 <option value="muse">两个独立 Muse 席位</option>
 </select>
@@ -57,6 +58,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="review-worklist" class="sync-rail" aria-label="待验收交稿"></div>
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
 <section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
+<section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
 <section id="wiro-arena" hidden><h2 id="wiro-heading">原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
 <div class="grid" id="lanes"><section class="lane"><h2 id="first-heading">境内独立</h2><div id="cn"></div></section><section class="lane"><h2 id="second-heading">海外公共材料</h2><div id="foreign"></div></section><section class="lane"><h2>主任务依赖</h2><div id="join"></div></section></div>
@@ -121,6 +123,7 @@ const tracks={
  boundedZero:{phases:verifiedBoundedZeroReplay,labels:['找不到原件','检索被截断','查完零命中','主 Agent 验收'],zeroOnly:true,defaultStep:2},
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
+ dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
  wiroMedia:{phases:verifiedWiroMediaReplay,labels:['链接失效','错件被拒','找回原件','授权已撤'],evidenceOnly:true,mediaOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
   labels:['拆分','领取','断线','核回','允许合稿','验收完成'],
@@ -137,6 +140,7 @@ function loadTrack(key){
  $('wiro-arena').hidden=!track.evidenceOnly;if(!track.evidenceOnly)$('wiro-rail').replaceChildren();
  $('wiro-rail').setAttribute('data-mode',track.mediaOnly?'media':'signal');
  $('wiro-heading').textContent=track.mediaOnly?'同一笔原单：附件恢复对照':'原单证据核对';
+ $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
  $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
  $('wait-arena').hidden=!track.waitOnly;if(!track.waitOnly)$('wait-rail').replaceChildren();
  $('review-arena').hidden=!track.queueOnly;
@@ -403,7 +407,25 @@ function renderZero(f,i){
   railTile('处理',proof,'合稿仍锁定',f.coverageCount===null?'lag':'steady'),
   railTile('依赖简报',f.brief==='ready'?'可以开始':'仍锁定',f.brief==='ready'?'该份报告已验收':'等待这份报告验收',f.brief==='ready'?'steady':'lag'));
 }
+const difyCopy={
+ original_received:['执行中','原运行已确认','可以开始','原单和独立任务分别占用自己的席位。'],
+ owner_input:['等人工输入','沿原单查，不代答','可以开始','Dify 暂停。看板不提交表单，独立席位照常工作。'],
+ peer_accepted:['等人工输入','重启后仍保留','已验收','独立任务完成了，合稿仍等 Dify 的原单。'],
+ original_reported:['已交稿 · 待验收','只认同一次运行','已验收','从同一次运行核回文本。主 Agent 尚未验收。'],
+ original_accepted:['已验收','摘要与原件相符','已验收','两份交稿均已验收，合稿可以开始。']
+};
+function renderDify(f,i){
+ const [main,proof,peer,copy]=difyCopy[f.phase],released=f.merge==='ready';
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=copy;
+ $('dify-rail').replaceChildren(
+  railTile('Dify 原单',main,proof,f.main==='owner_input_required'?'lag':'steady'),
+  railTile('独立任务',peer,'独占另一席位','steady'),
+  railTile('合稿',released?'可以开始':'仍锁定',released?'前置均验收':'等两份交稿验收',released?'steady':'lag'));
+}
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ if(track.difyOnly){renderDify(f,i);return;}
  if(track.zeroOnly){renderZero(f,i);return;}
  if(track.waitOnly){renderWait(f,i);return;}
  if(track.mediaOnly){renderMedia(f,i);return;}

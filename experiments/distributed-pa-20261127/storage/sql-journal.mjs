@@ -3,10 +3,11 @@
 // notifications or network requests are persisted here.
 import {createHash} from 'node:crypto';
 import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
+import {classifyDifyWorkflowFixture} from '../adapter/dify-workflow-readback-fixture.mjs';
 import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egress.mjs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
-export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
+export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture}) {
  if(typeof sql?.exec!=='function'||typeof transactionSync!=='function')throw new TypeError('transactional SQL required');
  const resolver=reviewedDispatch?.resolve;
  const resultResolver=reviewedDispatch?.resolveMockResult;
@@ -49,6 +50,7 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
  // A bare journal writer cannot supply the extra review for a pinned lease.
  const append=({review:ignored,mockClose:untrustedClose,mockReceived:untrustedReceipt,...decision})=>transactionSync(()=>{
   const scope=decision.auth?.scope, c=decision.command;
+  if(c?.type==='dify_checkpoint')throw new BoardConflict('dify_host_readback_required');
   if(c?.type==='mock_received')throw new BoardConflict('mock_outcome_requires_local_evidence');
   if(valid(scope)&&valid(c?.task)&&Number.isSafeInteger(c.fence)&&c.fence>0&&
     ['acknowledged','reconcile'].includes(c.type)&&isRegisteredMockEgress(sql,scope,c.task,c.fence))
@@ -213,6 +215,41 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
    at:mock.clock(),expectedVersion:input.expectedVersion},j);
   return {recorded:result.committed,duplicate:result.duplicate,version:result.version,simulation:true};
  });
+ // Only a host-installed offline resolver supplies evidence. The request never
+ // carries a response body, receipt, attestation, or human-input decision.
+ const recordDifyFixture=(request,{scope,task,fence,expectedVersion,at,id})=>transactionSync(()=>{
+  if(difyFixture?.enabled!==true||typeof difyFixture.resolve!=='function')throw new BoardConflict('dify_fixture_disabled');
+  const key=attemptKey(scope,task,fence), target=Object.freeze({scope,task,fence,key});
+  const grant=()=>{
+   const g=difyFixture.resolve(request,target);
+   if(g?.auth?.scope!==scope||g.auth.role!=='coordinator'||!valid(g.auth.subject)||!valid(g.epoch)||
+      g.scope!==scope||g.task!==task||g.fence!==fence||g.key!==key||!valid(g.worker)||!valid(g.lane))
+    throw new BoardConflict('dify_fixture_not_authorized');
+   return g;
+  };
+  const g=grant(),j=read(scope);
+  const p=projectBoard(j,{scope,selected:[task],readable:[task]});const c=p.cards[0];
+  if(p.asOfVersion!==expectedVersion||c?.fence!==fence||c.worker!==g.worker||!['running','needs_review'].includes(c.state))
+   return {state:'stale_or_closed',recorded:false};
+  // One frozen host snapshot may be reclassified, but a changed grant or binding
+  // invalidates it before any mutation. No network from this evidence reader.
+  const seal=x=>JSON.stringify([x.auth.subject,x.epoch,x.worker,x.lane,x.binding?.source,
+    x.binding?.instanceKey,x.binding?.appKey,x.binding?.runId,x.binding?.workflowId,
+    x.binding?.version,x.binding?.attemptTag,x.binding?.inputDigest]);
+  const fixed=seal(g);
+  const {runId,version,inputDigest}=g.binding??{};
+  const x=classifyDifyWorkflowFixture({enabled:true,binding:g.binding,read:g.read});
+  const current=grant();
+  if(seal(current)!==fixed)throw new BoardConflict('dify_fixture_grant_changed');
+  const pause=x.state==='waiting_for_human_input';
+  if((pause&&c.deliveryState==='owner_input_required')||(!pause&&x.state!=='awaiting_coordinator_review'))
+   return {state:c.deliveryState==='owner_input_required'?'waiting_for_human_input':x.state,recorded:false};
+  const verdict=pause?'owner_input_required':'result_verified',artifact=x.artifactDigest??null;
+  const digest=createHash('sha256').update(JSON.stringify(['dify-offline-v1',key,runId,version,inputDigest,verdict,artifact])).digest('hex');
+  const out=commit({auth:current.auth,expectedVersion,at,command:{type:'dify_checkpoint',id,task,fence,attestation:digest},
+   attestation:{verified:true,scope,task,fence,key,worker:current.worker,lane:current.lane,digest,receipt:runId,inputDigest,verdict,artifact}},j);
+  return {state:x.state,recorded:out.committed};
+ });
  const project=input=>transactionSync(()=>projectBoard(read(input.scope),input));
  // Host-only complete projection; wrappers must explicitly authorize the
  // board and choose which (if any) readers can receive this snapshot.
@@ -228,5 +265,5 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch}) {
   return [...sql.exec('SELECT v, phase, task FROM lab_coord_outbox WHERE board=? AND v>? ORDER BY v LIMIT ?',board,after,limit)]
    .map(row=>({version:row.v,phase:row.phase,task:row.task}));
  });
- return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult});
+ return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult,recordDifyFixture});
 }

@@ -55,7 +55,19 @@ if(media.length!==4||media.some((f,i)=>!qKeys(f,'decision,phase')||
  !mediaCases[i].every((v,j)=>v===[f.phase,f.decision][j])))
  throw Error('Wiro media replay must contain only the original fixture observations');
 const mediaCode='const verifiedWiroMediaReplay='+JSON.stringify(media)+';\n';
-const code=mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const dify=JSON.parse(get('./verified-dify-replay.json'));
+const difyCases=[
+ ['original_received','running','ready','blocked'],
+ ['owner_input','owner_input_required','ready','blocked'],
+ ['peer_accepted','owner_input_required','accepted','blocked'],
+ ['original_reported','reported','accepted','blocked'],
+ ['original_accepted','accepted','accepted','ready']
+];
+if(dify.length!==5||dify.some((f,i)=>!qKeys(f,'main,merge,peer,phase')||
+ !difyCases[i].every((v,j)=>v===[f.phase,f.main,f.peer,f.merge][j])))
+ throw Error('Dify replay must preserve the separate hold, readback and acceptance');
+const difyCode='const verifiedDifyReplay='+JSON.stringify(dify)+';\n';
+const code=difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+
