@@ -3,8 +3,9 @@
 import {createHash} from 'node:crypto';
 import {makeMcpSkillFixture} from '../adapter/mcp-skill-fixture.mjs';
 import {makeSqlJournal} from './sql-journal.mjs';
+import {mcpSkillSlot} from './mcp-skill-authority.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const scope='skill-rehearsal',task='registry-summary',worker='local-fixture-tool',subject='fixture-main';
+const {scope,task,worker,subject}=mcpSkillSlot;
 export const localSkillCard=Object.freeze({scope,task,worker,subject,capability:'skill.fixture.read',
  inputDigest:sha('{"region":"cn"}')});
 const auth=Object.freeze({scope,subject:worker,role:'worker'});
@@ -17,7 +18,8 @@ export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,reso
  let enlisted=false;
  // Only fixed synchronous lab code can be enlisted; no remote callback.
  const joined=fn=>enlisted?fn():transactionSync(fn);
- const board=makeSqlJournal({sql,transactionSync:joined});board.prepare();
+ let fixtureCommit;
+ const board=makeSqlJournal({sql,transactionSync:joined,enlistMcpSkillFixture:commit=>{fixtureCommit=commit;}});board.prepare();
  const lab=makeMcpSkillFixture({enabled:true,sql,transactionSync:joined,resolveApproval,clock,validatorKey,
   resolve(request){
    const p=resolve(request);
@@ -49,7 +51,7 @@ export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,reso
     const receipt='fixture-'+sha(out.receipt).slice(0,48);
     let version=expectedVersion;
     for(const [type,fields] of [['begin',{}],['acknowledged',{receipt}],['reported',{receipt,artifact}]]){
-     const next=board.append({auth,at,expectedVersion:version,profile:localSkillProfile,
+     const next=fixtureCommit({auth,at,expectedVersion:version,profile:localSkillProfile,
       command:{type,task,id:'local-skill-'+fence+'-'+type,fence,...fields}});
      if(!next.committed||type==='begin'&&next.permit?.inputDigest!==localSkillCard.inputDigest)
       throw Error('fixture card plan changed');
@@ -106,7 +108,7 @@ export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,reso
     }
     if(!accept)return {phase:'artifact_ready_for_review',output,artifact,reportVersion,version:snap.asOfVersion};
     if(expectedVersion!==snap.asOfVersion||card.taskVersion!==reportVersion)return hold('board_changed');
-    const result=board.append({auth:{scope,subject,role:'coordinator'},at:clock(),expectedVersion,
+    const result=fixtureCommit({auth:{scope,subject,role:'coordinator'},at:clock(),expectedVersion,
       command:{type:'accept',id,task,fence,artifact}});
     return {phase:'accepted',version:result.version,duplicate:false};
    }finally{enlisted=false}

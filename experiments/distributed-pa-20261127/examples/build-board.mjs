@@ -24,6 +24,19 @@ if(postRun.length!==5||postRun.some((f,i)=>
  f.postRun.phase!==expectedPostRun[i]||f.postRun.runs!==1||
  f.cards.find(c=>c.task==='merge')?.state!==(i===4?'ready':'blocked')))
  throw Error('Post-run replay must preserve the original approved result');
+const mcpFence=JSON.parse(get('./verified-mcp-review-fence-replay.json'));
+const expectedMcpFence=[
+ ['generic_held',7,'reported','ready','blocked'],
+ ['peer_accepted',12,'reported','accepted','blocked'],
+ ['original_preview',12,'reported','accepted','blocked'],
+ ['original_accepted',13,'accepted','accepted','ready']
+];
+if(mcpFence.length!==4||mcpFence.some((f,i)=>
+ Object.keys(f).sort().join(',')!=='asOfVersion,cards,reviewFence,schema,scope'||f.scope!=='skill-rehearsal'||
+ f.cards.length!==3||Object.keys(f.reviewFence).sort().join(',')!=='phase,runs'||f.reviewFence.runs!==1||
+ !expectedMcpFence[i].every((x,j)=>x===[f.reviewFence.phase,f.asOfVersion,
+ ...['registry-summary','peer','merge'].map(task=>f.cards.find(c=>c.task===task)?.state)][j])))
+ throw Error('MCP acceptance replay must preserve dedicated original review');
 const queue=JSON.parse(get('./verified-review-queue-replay.json'));
 const qKeys=(v,keys)=>v&&Object.keys(v).sort().join(',')===keys;
 const qName=new Set(['source','independent']);
@@ -76,7 +89,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=poolCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

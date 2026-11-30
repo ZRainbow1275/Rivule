@@ -35,6 +35,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="settled">迟到的失败回包</option>
 <option value="skill">MCP 工具变更，旧批准暂停</option>
 <option value="mcpPostRun">MCP 执行后：工具变了，原件还能验收吗？</option>
+<option value="mcpFence">MCP 交稿：谁能放行合稿？</option>
 <option value="reviewQueue">主 Agent：先验收哪份交稿？</option>
 <option value="boundedZero">查完零命中，还是查询没做完？</option>
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
@@ -121,6 +122,11 @@ const tracks={
   names:{'registry-summary':'统计示例入口',peer:'独立任务',merge:'合稿'},
   workers:{'local-fixture-tool':'本地测试工具'},cn:'registry-summary',merge:'merge',
   headings:['MCP 原交稿','独立任务'],defaultStep:0},
+ mcpFence:{phases:verifiedMcpFenceReplay.map(({reviewFence,...f})=>({...f,postRun:reviewFence})),
+  labels:['原单待验收','另一单先验','读取原件','确认验收'],
+  names:{'registry-summary':'MCP 原交稿',peer:'独立交稿',merge:'两份交稿合稿'},
+  workers:{'local-fixture-tool':'本地测试工具','peer-seat':'独立示例席位'},cn:'registry-summary',merge:'merge',
+  headings:['MCP 原交稿','独立任务'],defaultStep:0},
  reviewQueue:{phases:verifiedReviewQueueReplay,labels:['先看依赖','当前窗口撤权','另一个窗口继续','原件已验收'],queueOnly:true,defaultStep:0},
  boundedZero:{phases:verifiedBoundedZeroReplay,labels:['找不到原件','检索被截断','查完零命中','主 Agent 验收'],zeroOnly:true,defaultStep:2},
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
@@ -173,6 +179,10 @@ const skillStates={
  accepted:['已验收','主 Agent 已复核','批准已使用']
 };
 const postRunCopy={
+ generic_held:['待核原件','普通完成动作不能验收','仍锁定','这份交稿须核对原件。普通完成动作没有改动账本。'],
+ peer_accepted:['独立任务已验','原单仍待验收','仍锁定','另一单已验收，不替代对 MCP 原件的核对。'],
+ original_preview:['原件已核对','尚未确认验收','仍锁定','重开窗口可核回原产物，读取没有放行合稿。'],
+ original_accepted:['原件已验收','只确认一次','可以合稿','主 Agent 验收原件，两份交稿齐了，可以合稿。'],
  submitted:['原单已交','按审核过的版本执行','待验收','原交稿已入账，合稿先等。'],
  declaration_changed:['发现新版','新版另行审核','原单仍待验收','工具换了声明，只影响以后的执行。原任务不重跑，原交稿保留。'],
  replacement_rejected:['替换件被拒','名字一样，内容不同','暂不能验收','同名不代表同一份产物。原件没核到之前，不能放行合稿。'],
@@ -182,10 +192,11 @@ const postRunCopy={
 function skillRail(sample,postRun){
  if(postRun){
   const rail=$('skill-rail'),[title,detail,review]=postRunCopy[postRun.phase];
+  const accepted=['accepted','original_accepted'].includes(postRun.phase);
   rail.hidden=false;
-  rail.replaceChildren(railTile('原单状态',title,detail,postRun.phase==='replacement_rejected'?'lag':'steady'),
+  rail.replaceChildren(railTile('原单状态',title,detail,['replacement_rejected','generic_held'].includes(postRun.phase)?'lag':'steady'),
    railTile('本地执行',postRun.runs+' 次','不重跑原单','steady'),
-   railTile('合稿条件',review,postRun.phase==='accepted'?'原件已验收':'合稿仍锁定',postRun.phase==='accepted'?'steady':'lag'));
+   railTile('合稿条件',review,accepted?'原件已验收':'合稿仍锁定',accepted?'steady':'lag'));
   return;
  }
  const rail=$('skill-rail');rail.hidden=!sample;

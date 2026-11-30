@@ -58,6 +58,15 @@ for(const [i,label,rev,state] of [[0,'原单已交',7,'blocked'],[1,'发现新�
  A.equal(skill.children[2].children[2].textContent,state==='ready'?'原件已验收':'合稿仍锁定');
  A(elements.clock.textContent.startsWith('记录修订 '+rev+' ·'));
 }
+elements.scenario.onchange({target:{value:'mcpFence'}});
+for(const [i,label,rev,state] of [[0,'待核原件',7,'blocked'],[1,'独立任务已验',12,'blocked'],
+ [2,'原件已核对',12,'blocked'],[3,'原件已验收',13,'ready'],[1,'独立任务已验',12,'blocked']]){
+ check(i,state==='ready'?'accepted':'reported',i===0?'ready':'accepted',state);
+ A(!skill.hidden);A.equal(skill.children[0].children[1].textContent,label);
+ A.equal(skill.children[1].children[1].textContent,'1 次');
+ A.equal(skill.children[2].children[2].textContent,state==='ready'?'原件已验收':'合稿仍锁定');
+ A(elements.clock.textContent.startsWith('记录修订 '+rev+' ·'));
+}
 elements.scenario.onchange({target:{value:'skill'}});
 check(2,'leased','ready','blocked');A.equal(skill.children[1].children[2].textContent,'旧批准仍未使用');
 elements.scenario.onchange({target:{value:'muse'}});A(skill.hidden);A.equal(skill.children.length,0);
@@ -258,4 +267,4 @@ for(const [i,expected] of [['已领取','待领','1 / 2'],['区域不符','待�
  A.deepEqual(pool.children.map(x=>x.children[1].textContent),expected);
 }
 elements.scenario.onchange({target:{value:'dify'}});A(elements['pool-arena'].hidden);A.equal(pool.children.length,0);
-console.log(JSON.stringify({scenarios:21,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+console.log(JSON.stringify({scenarios:22,canonicalMcpAcceptanceFence:true,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

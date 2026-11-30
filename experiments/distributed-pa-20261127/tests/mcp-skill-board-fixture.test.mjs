@@ -7,7 +7,7 @@ import {makeSqlJournal} from '../storage/sql-journal.mjs';
 const {scope,task,subject,worker,capability,inputDigest}=localSkillCard;
 const {schemaPin,...recipe}=labSkillIdentity;
 const req={request:'lab-main',recipe,inputs:{region:'cn'},declaration:labMcpDeclaration};
-function fixture(t,inp=inputDigest){
+function fixture(t,inp=inputDigest,both=false){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mcp-board-')),dbs=[];
  t.after(()=>{dbs.forEach(db=>db.close());rmSync(dir,{force:true,recursive:true})});
  let approval=null,epoch='policy-v1',abort=false,rights=['skill:fixture:propose','skill:fixture:run','skill:fixture:accept'];
@@ -21,12 +21,12 @@ function fixture(t,inp=inputDigest){
   }:null,resolveApproval:()=>approval,clock:()=>13,validatorKey:Buffer.alloc(32,1)});
   const view=()=>board.projectAll(scope),count=()=>db.prepare('SELECT COUNT(*) n FROM lab_mcp_skill_once_v1').get().n;
   const put=(type,fields,at=12,actor=subject,role='coordinator',key=task)=>board.append({
-   auth:{scope,subject:actor,role},profile:localSkillProfile,at,expectedVersion:view().asOfVersion,
+   auth:{scope,subject:actor,role},profile:both&&key==='peer'?{...localSkillProfile,worker:'peer-seat',lane:'peer-proof'}:localSkillProfile,at,expectedVersion:view().asOfVersion,
    command:{type,id:type+'-'+key,task:key,...fields}});
   return {bridge,board,db,view,put,count};
  };
  const h=open();
- for(const [key,requires] of [[task,[]],['peer',[]],['merge',[task]]])
+ for(const [key,requires] of [[task,[]],['peer',[]],['merge',both?[task,'peer']:[task]]])
   h.put('add',{requires,capability,allowedRegions:['cn-mainland'],inputDigest:inp},11,subject,'coordinator',key);
  h.put('claim',{worker,leaseMs:100},12,worker,'worker');
  const approve=(candidate=req)=>{
@@ -200,4 +200,53 @@ test('failure to store exact bytes rolls back original spend, board events and o
  const c=f.open(),out=run(c,approval);
  A.equal(out.phase,'result_for_review');A.equal(h.count(),1);
  A.equal(c.bridge.readArtifact(req.request,{fence:1,reportVersion:7}).artifact,out.artifact);
+});
+
+test('ordinary journal writes cannot advance reserved MCP execution states after cold open',t=>{
+ const f=fixture(t),cold=f.open(),v=cold.view(),out=cold.board.outboxAfter(scope);
+ for(const type of ['begin','acknowledged','reported','reconcile','accept','dify_checkpoint']){
+  const asOwner=['reconcile','accept','dify_checkpoint'].includes(type);
+  A.throws(()=>cold.put(type,{fence:1},13,asOwner?subject:worker,asOwner?'coordinator':'worker'),
+   e=>['mcp_skill_host_commit_required','dify_host_readback_required'].includes(e.code));
+ }
+ A.deepEqual(cold.view(),v);A.deepEqual(cold.board.outboxAfter(scope),out);A.equal(cold.count(),0);
+ const r=run(cold,f.approve());A(r.artifact);A.equal(cold.count(),1);A.equal(card(cold).state,'reported');
+ const hidden=Object.keys(cold.board);A(!hidden.some(k=>/commit|enlist/i.test(k)));
+});
+
+test('MCP reserved acceptance replay keeps the original locked until dedicated review; peer remains independent',t=>{
+ const f=fixture(t,inputDigest,true),h=f.h,r=run(h,f.approve()),cold=f.open(),frames=[];
+ function snapshot(phase){
+  const {scope,schema,asOfVersion,cards}=cold.view();
+  frames.push({scope,schema,asOfVersion,cards:cards.map(({task,state,worker,taskVersion,dependencies})=>({
+   task,state,worker,taskVersion,dependencies:dependencies.map(({task,state})=>({task,state}))
+  })),reviewFence:{phase,runs:cold.count()}});
+ }
+ const sel={fence:1,reportVersion:r.version,expectedVersion:r.version,seenArtifact:r.artifact};
+ const assertUnchanged=()=>{
+  const before=cold.view(),outbox=cold.board.outboxAfter(scope);
+  A.throws(()=>cold.put('accept',{fence:1,artifact:r.artifact},13),{code:'mcp_skill_host_commit_required'});
+  A.deepEqual(cold.view(),before);A.deepEqual(cold.board.outboxAfter(scope),outbox);
+ };
+ A.equal(r.version,7);assertUnchanged();snapshot('generic_held');
+ const peerReceipt='local-independent-receipt',peerArtifact='1'.repeat(64);
+ cold.put('claim',{worker:'peer-seat',leaseMs:100},13,'peer-seat','worker','peer');
+ cold.put('begin',{fence:1},13,'peer-seat','worker','peer');
+ cold.put('acknowledged',{fence:1,receipt:peerReceipt},13,'peer-seat','worker','peer');
+ cold.put('reported',{fence:1,receipt:peerReceipt,artifact:peerArtifact},13,'peer-seat','worker','peer');
+ cold.put('accept',{fence:1,artifact:peerArtifact},13,subject,'coordinator','peer');
+ A.equal(card(cold,'peer').state,'accepted');A.equal(card(cold,'merge').state,'blocked');assertUnchanged();snapshot('peer_accepted');
+ const reboot=f.open(),preview=reboot.bridge.readArtifact(req.request,sel);
+ A.equal(preview.phase,'artifact_ready_for_review');A.equal(preview.version,12);
+ A.equal(reboot.bridge.acceptArtifact(req.request,sel).reason,'board_changed');
+ A.equal(card(reboot,'merge').state,'blocked');snapshot('original_preview');
+ const fresh={...sel,expectedVersion:preview.version};
+ A.deepEqual(reboot.bridge.acceptArtifact(req.request,fresh),{phase:'accepted',version:13,duplicate:false});
+ A.deepEqual(f.open().bridge.acceptArtifact(req.request,fresh),{phase:'accepted',version:13,duplicate:true});
+ A.equal(card(reboot,'merge').state,'ready');A.equal(reboot.count(),1);
+ A.equal(reboot.board.outboxAfter(scope).filter(x=>x.phase==='accept'&&x.task===task).length,1);
+ snapshot('original_accepted');
+ const serial=JSON.stringify(frames);
+ A.doesNotMatch(serial,/[a-f0-9]{64}|inputDigest|schemaPin|fixture-main|"(?:bytes|receipt|approvalId|operation|reportVersion|fence)":/i);
+ if(process.env.RIVULE_MCP_FENCE_REPLAY==='1')console.log('RIVULE_MCP_FENCE_REPLAY:'+serial);
 });

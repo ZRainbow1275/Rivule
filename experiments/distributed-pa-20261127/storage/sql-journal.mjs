@@ -6,9 +6,13 @@ import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBo
 import {classifyDifyWorkflowFixture} from '../adapter/dify-workflow-readback-fixture.mjs';
 import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egress.mjs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
+import {isMcpSkillSlot,needsMcpSkillCommit,isExpectedMcpSkillWriter} from './mcp-skill-authority.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
-export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture}) {
+export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture,enlistMcpSkillFixture}) {
  if(typeof sql?.exec!=='function'||typeof transactionSync!=='function')throw new TypeError('transactional SQL required');
+ if(enlistMcpSkillFixture!==undefined&&typeof enlistMcpSkillFixture!=='function')
+  throw TypeError('host fixture enlistment must be a function');
+ const mcpSkillAuthority=Symbol('offline-mcp-skill-host');
  const resolver=reviewedDispatch?.resolve;
  const resultResolver=reviewedDispatch?.resolveMockResult;
  if(resultResolver!==undefined&&typeof resultResolver!=='function')throw new TypeError('host mock result resolver must be a function');
@@ -35,7 +39,11 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
   }
   return j;
  }
- function commit(decision,journal=read(decision.auth?.scope)){
+ function commit(decision,journal=read(decision.auth?.scope),internalAuthority){
+  const command=decision.command;
+  if(isMcpSkillSlot(journal.scope,command?.task)&&needsMcpSkillCommit(command.type)
+    &&(internalAuthority!==mcpSkillAuthority||!isExpectedMcpSkillWriter(decision)))
+   throw new BoardConflict('mcp_skill_host_commit_required');
   const scope=journal.scope;
   const result=decide(journal,decision);
   if(!result.event)return {...result,committed:false};
@@ -265,5 +273,11 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
   return [...sql.exec('SELECT v, phase, task FROM lab_coord_outbox WHERE board=? AND v>? ORDER BY v LIMIT ?',board,after,limit)]
    .map(row=>({version:row.v,phase:row.phase,task:row.task}));
  });
+ // Host assembly only. The function is not returned in the journal facade, and
+ // its authority is passed positionally inside this closure, never in a command.
+ if(enlistMcpSkillFixture)enlistMcpSkillFixture(decision=>transactionSync(()=>{
+  if(!isExpectedMcpSkillWriter(decision))throw new BoardConflict('mcp_skill_host_commit_required');
+  return commit(decision,undefined,mcpSkillAuthority);
+ }));
  return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult,recordDifyFixture});
 }

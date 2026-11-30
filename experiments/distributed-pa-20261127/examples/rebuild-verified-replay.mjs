@@ -24,6 +24,7 @@ for(const [file,pattern,marker,target,count] of [
  ['wiro-readback-fixture','Wiro media can disappear','RIVULE_WIRO_MEDIA_REPLAY','wiro-media',4],
  ['mcp-skill-board-fixture','MCP offline board replay','RIVULE_SKILL_REPLAY','skill',5],
  ['mcp-skill-board-fixture','MCP post-run artifact board replay','RIVULE_MCP_POSTRUN_REPLAY','mcp-postrun',5],
+ ['mcp-skill-board-fixture','MCP reserved acceptance replay','RIVULE_MCP_FENCE_REPLAY','mcp-review-fence',4],
 ]){
  const source=fileURLToPath(new URL('../tests/'+file+'.test.mjs',import.meta.url));
  const t=spawnSync(process.execPath,['--no-warnings','--test','--test-name-pattern='+pattern,source],
