@@ -67,7 +67,16 @@ if(dify.length!==5||dify.some((f,i)=>!qKeys(f,'main,merge,peer,phase')||
  !difyCases[i].every((v,j)=>v===[f.phase,f.main,f.peer,f.merge][j])))
  throw Error('Dify replay must preserve the separate hold, readback and acceptance');
 const difyCode='const verifiedDifyReplay='+JSON.stringify(dify)+';\n';
-const code=difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const pool=JSON.parse(get('./verified-muse-pool-replay.json'));
+const poolCases=[
+ ['first_seat',1,'ready'],['region_denied',1,'ready'],['seat_limit',1,'ready'],
+ ['peer_claimed',2,'leased'],['shared_limit',2,'accepted']
+];
+if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
+ !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
+ throw Error('Muse replay must match the committed assignment capacity receipts');
+const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
+const code=poolCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

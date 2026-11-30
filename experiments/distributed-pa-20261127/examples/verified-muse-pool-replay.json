@@ -1,0 +1,27 @@
+[
+  {
+    "phase": "first_seat",
+    "slots": 1,
+    "other": "ready"
+  },
+  {
+    "phase": "region_denied",
+    "slots": 1,
+    "other": "ready"
+  },
+  {
+    "phase": "seat_limit",
+    "slots": 1,
+    "other": "ready"
+  },
+  {
+    "phase": "peer_claimed",
+    "slots": 2,
+    "other": "leased"
+  },
+  {
+    "phase": "shared_limit",
+    "slots": 2,
+    "other": "accepted"
+  }
+]

@@ -2,6 +2,7 @@
 // the same authority transaction. There is no network client or dispatch path.
 import {createHash} from 'node:crypto';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
+import {makeMusePoolAdmission} from './muse-pool-admission.mjs';
 import {makeSqlJournal} from './sql-journal.mjs';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/.test(x);
 const artifact=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -12,15 +13,20 @@ const need=(ok,code)=>{if(!ok)throw error(code)};
 const own=(o,k)=>Object.hasOwn(o,k)&&'value'in Object.getOwnPropertyDescriptor(o,k);
 const read='pa:assignment:read';
 
-export function makeMuseScopedFixture({enabled=false,sql,transactionSync,resolve,clock,validatorKey}){
+export function makeMuseScopedFixture({enabled=false,sql,transactionSync,resolve,clock,validatorKey,poolPolicy}){
  need(enabled===true&&[transactionSync,resolve,clock].every(x=>typeof x==='function'),'offline_bridge_disabled');
  const validate=makeScopedValidator(validatorKey);
  let depth=0;
  const atom=fn=>depth?fn():transactionSync(()=>{depth++;try{return fn()}finally{depth--}});
+ const pool=poolPolicy===undefined?null:makeMusePoolAdmission(sql,poolPolicy);
  const board=makeSqlJournal({sql,transactionSync:atom});
  atom(()=>{
   board.prepare();
   sql.exec('CREATE TABLE IF NOT EXISTS lab_muse_lease (board TEXT NOT NULL,task TEXT NOT NULL,fence INTEGER NOT NULL,binding TEXT NOT NULL, PRIMARY KEY(board,task,fence))');
+  if(pool)pool.prepare();
+  else{
+   sql.exec('CREATE TABLE IF NOT EXISTS lab_muse_pool_policy (board TEXT PRIMARY KEY, policy TEXT NOT NULL)');
+  }
   sql.exec('CREATE TABLE IF NOT EXISTS lab_muse_intent (key TEXT PRIMARY KEY,payload TEXT NOT NULL)');
  });
  function access(req,right){
@@ -29,6 +35,8 @@ export function makeMuseScopedFixture({enabled=false,sql,transactionSync,resolve
    p.rights instanceof Set&&p.rights.has(read)&&p.rights.has(right)&&p.taskIds instanceof Set&&p.taskIds.size<=128&&
    [...p.taskIds].every(id)&&profile?.provider==='muse-personal'&&profile.worker===p.subject&&profile.authorized===true&&
    profile.ready===true&&id(profile.lane)&&Array.isArray(profile.dataRegions)&&Array.isArray(profile.capabilities),'not_authorized');
+  if(pool)pool.check(p,profile);
+  else need(![...sql.exec('SELECT policy FROM lab_muse_pool_policy WHERE board=?',p.board)][0],'offline_pool_required');
   const scope=[p.board,p.subject,p.policyEpoch,profile.lane,[...profile.dataRegions].sort(),[...profile.capabilities].sort()];
   return {p,profile,scope,binding:hash(scope)};
  }
@@ -63,6 +71,7 @@ export function makeMuseScopedFixture({enabled=false,sql,transactionSync,resolve
     expectedVersion:p.asOfVersion,command});}
    catch(e){if(e.name==='BoardConflict')throw error('assignment_conflict');throw e}
    need(r?.committed===true&&!r.permit,'assignment_conflict');
+   if(claim)pool?.reserve(a.p,a.profile,x.task,card.fence+1);
    if(claim)sql.exec('INSERT INTO lab_muse_lease (board,task,fence,binding) VALUES (?,?,?,?)',a.p.board,x.task,card.fence+1,a.binding);
    sql.exec('INSERT INTO lab_muse_intent (key,payload) VALUES (?,?)',event,exact);
    return {state:claim?'leased':'awaiting_coordinator_review'};
