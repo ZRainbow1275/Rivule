@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-11-30",
+  "records": [
+    {
+      "id": "windmill-selfhost-pinned-flow",
+      "name": "Windmill 固定版 Agent 工作流（自托管）",
+      "product_kind": "self_hosted",
+      "route": "self_host_dispatch",
+      "verified_contract_zh": "工作流可内嵌 Agent；异步提交到固定数字版本，返回原任务 UUID。只读原任务记录需核对工作区、原 ID、顶层流程与输入，分开运行凭据和路径限定的只读凭据。",
+      "activation_gate_zh": "仅有原单离线夹具。无原 UUID、404、产物不全时均不重派，不查询工作区猜原单；只将正确文本交主 Agent 待验收。未配置真实凭据、执行器或托管聊天。",
+      "market_or_residency": "自托管，实例、模型、日志、存储、依赖与出站分别核验。使用受支持的路径限制版本和专用工作区；验证真实只读凭据能看原单、不能看他单，另查运行留存。",
+      "documented_market": "工作流平台入口，区别于个人聊天、独立 Agent 可变路径及 Windmill Cloud。",
+      "sources": [
+        "https://www.windmill.dev/docs/core_concepts/webhooks#version-pinned-webhooks-flows",
+        "https://www.windmill.dev/docs/core_concepts/ai_agents",
+        "https://www.windmill.dev/docs/core_concepts/user_tokens#resource-path-patterns",
+        "https://github.com/windmill-labs/windmill/blob/main/backend/windmill-api/openapi.yaml",
+        "https://www.windmill.dev/docs/core_concepts/jobs"
+      ]
+    }
+  ]
+}
