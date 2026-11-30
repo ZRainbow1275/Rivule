@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-11-30",
+  "records": [
+    {
+      "id": "langflow-selfhost-background",
+      "name": "Langflow Workflow API v2（自托管）",
+      "product_kind": "self_hosted",
+      "route": "self_host_dispatch",
+      "verified_contract_zh": "后台工作流用原提交回执的 job_id 查询。后台忽略 output_ids；只有固定流程实际产出一个与声明相符的文本组件时，才进入主 Agent 待验收。暂停只等待人处理。",
+      "activation_gate_zh": "v2 为 Beta，只测合成原单。需单独运行实例、存储与端侧授权，固定流程和一次性会话。没有真实发送器、授权验证或账户绑定，无回执不重派。",
+      "market_or_residency": "自托管不等于隔离：同一后端没有可靠租户隔离。需独立进程与存储、关闭对外共享，逐项核对出站、模型、日志和原件留存。",
+      "documented_market": "开发者工作流入口，区别于 Langflow 个人编辑器、公开 Playground 及第三方托管。",
+      "sources": [
+        "https://docs.langflow.org/workflow-api",
+        "https://docs.langflow.org/api",
+        "https://docs.langflow.org/api-keys-and-authentication",
+        "https://docs.langflow.org/security"
+      ]
+    }
+  ]
+}

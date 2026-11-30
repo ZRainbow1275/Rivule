@@ -8,7 +8,7 @@
 
 - `evidence/domestic.json` 与 `evidence/international.json` 保留核验来源、具体能力、入口条件及尚未证明的能力。合并表去重的是同一入口；同品牌但授权或执行方向不同的入口保留为独立行。品牌数、产品入口数和离线验证数是三个指标。
 - 加一条记录，先证明“谁发起→什么凭据→拿到什么回执”，再注明部署和费用。数据接入、设备扩展、文本回复、触发脚本和完整任务派工不混称。
-- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
+- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json both:catalog/evidence/langflow-selfhost-20261130.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
 - 实验测试：`node --test tests/*.test.mjs adapter/*.test.mjs`。此清单内无 provider token 或生产绑定，不向第三方发送请求。OpenAssistant REST 与 MCP 是两个出口；官方 CLI 派工也只表示路线存在，须独立评估执行器和原会话回执。
 
 11 月 28 日补录 3 个不同入口：inference shell 国际托管运行时（REST 和 A2A 两种协议归同条）、Poppy 企业互通规范、TaskBullet 人工交接。三条均非真实接入；Poppy 不扩大个人 Muse 直推能力。
@@ -18,3 +18,5 @@
 11 月 30 日补录 Dify 已发布 Workflow 自托管入口。GET 详情实现按租户及应用查询，不以用户隔离，详情也未返回发布版本，故只对专用测试应用和原 POST 返回的运行编号做合成对账；另由宿主固定版本、工作流 ID 和显式输入。无任何真实派工，暂停须由拥有者在原服务处理。
 
 11 月 30 日补录 Windmill 固定版内嵌 Agent。原异步任务 UUID 和固定工作流版必须一起保存，路径限制的只读凭据与运行凭据分开。区分不存在和查不到原单均不重派；仅离线验证。
+
+11 月 30 日补录 Langflow 自托管 v2 后台工作流。Beta 后台响应须认同一原 job；后台忽略 output_ids，需要固定工作流只产出一个已核对的文本组件。API 凭据不是进程隔离；无任何真实派工。
