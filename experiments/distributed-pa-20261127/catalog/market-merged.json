@@ -51,6 +51,32 @@
     ]
   },
   {
+    "id": "dify-selfhost-workflow",
+    "name": "Dify 已发布 Workflow（自托管）",
+    "type": "self-hosted",
+    "market": "both",
+    "reviewed": "2026-11-30",
+    "routes": [
+      {
+        "mode": "push",
+        "stage": "documented",
+        "effect": "research-public-text",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://docs.dify.ai/en/self-host/deploy/quick-start/docker-compose",
+      "https://github.com/langgenius/dify/blob/main/api/controllers/service_api/app/workflow.py",
+      "https://github.com/langgenius/dify-docs/blob/main/en/self-host/use-dify/nodes/output.mdx"
+    ],
+    "limits": [
+      "已发布 Workflow 可用 Service API 提交，选择流式或阻塞式响应。拿到原运行编号后查详情；详情按 API 密钥所属租户和应用过滤，不按发起用户隔离，暂停可返回空产物。",
+      "只对账离线夹具。独占测试应用、原回执中的运行编号、约定工作流 ID、版本与输入同时匹配，且仅输出限定文本才进入待验收。未接发送器、未恢复暂停表单、未试真实实例。",
+      "自托管候选，可在获准地域独立部署；模型、插件、追踪、对象存储和回调可能另有流向，须分别核对。Dify Cloud 和个人消费者账户不在本条。",
+      "单独的工作流应用能力，不等于通用个人助理。未收到原运行编号时只待核，不遍历应用日志、不自动重派。真实试点费率与限制待核。"
+    ]
+  },
+  {
     "id": "openclaw",
     "name": "OpenClaw",
     "type": "self-hosted",
