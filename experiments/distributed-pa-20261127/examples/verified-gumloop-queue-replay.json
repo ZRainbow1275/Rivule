@@ -1,0 +1,30 @@
+[
+  {
+    "phase": "queued",
+    "decision": "original_message_waiting_in_queue",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "missing",
+    "decision": "original_message_location_unknown",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "recorded",
+    "decision": "original_message_recorded_execution_unproven",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "overlap",
+    "decision": "observations_overlap_recheck_original",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]

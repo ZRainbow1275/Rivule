@@ -103,6 +103,17 @@ if(langflow.length!==4||langflow.some((f,i)=>!qKeys(f,'begins,decision,merge,pee
  f.begins!==1||f.merge!=='blocked'||!langflowCases[i].every((v,j)=>v===[f.phase,f.decision,f.peer][j])))
  throw Error('Langflow replay must keep the original result held during a deployment shift and let independent work advance');
 const langflowCode='const verifiedLangflowIsolationReplay='+JSON.stringify(langflow)+';\n';
+const gumloop=JSON.parse(get('./verified-gumloop-queue-replay.json'));
+const gumloopCases=[
+ ['queued','original_message_waiting_in_queue','ready'],
+ ['missing','original_message_location_unknown','ready'],
+ ['recorded','original_message_recorded_execution_unproven','accepted'],
+ ['overlap','observations_overlap_recheck_original','accepted']
+];
+if(gumloop.length!==4||gumloop.some((f,i)=>!qKeys(f,'begins,decision,merge,peer,phase')||
+ f.begins!==1||f.merge!=='blocked'||!gumloopCases[i].every((v,j)=>v===[f.phase,f.decision,f.peer][j])))
+ throw Error('Gumloop replay must never export raw text or clear the original receipt fence');
+const gumloopCode='const verifiedGumloopQueueReplay='+JSON.stringify(gumloop)+';\n';
 const windmill=JSON.parse(get('./verified-windmill-board-replay.json'));
 const windmillCases=[
  ['denied','read_not_authorized','ready'],['missing','original_job_unavailable','ready'],
@@ -121,7 +132,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

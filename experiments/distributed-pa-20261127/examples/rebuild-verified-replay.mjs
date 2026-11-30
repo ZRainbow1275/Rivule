@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 for(const [file,pattern,marker,target,count] of [
  ['coordinator-catchup','R14 deliverable dependency trace','RIVULE_TRACE_REPLAY','deliverable-trace',3],
  ['muse-scoped-fixture','Muse pool durable replay','RIVULE_MUSE_POOL_REPLAY','muse-pool',5],
+ ['gumloop-queue-readback-fixture','Gumloop queue-to-transcript replay','RIVULE_GUMLOOP_REPLAY','gumloop-queue',4],
  ['langflow-isolated-readback','Langflow deployment changed replay','RIVULE_LANGFLOW_BOARD_REPLAY','langflow-isolation',4],
  ['windmill-board-fixture','Windmill read visibility replay','RIVULE_WINDMILL_BOARD_REPLAY','windmill-board',4],
  ['dify-board-fixture','original Dify pause','RIVULE_DIFY_REPLAY','dify',5],
