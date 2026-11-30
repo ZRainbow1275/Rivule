@@ -20,8 +20,8 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 }
  .board:has(#windmill-arena:not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
  @media(max-width:540px){
-  .board:has(#windmill-arena:not([hidden])) #steps,#windmill-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #windmill-rail>.sync-tile:last-child{grid-column:1/-1}
+  .board:has(#windmill-arena:not([hidden])) #steps,#windmill-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #trace-rail>.sync-tile:first-child,#windmill-rail>.sync-tile:last-child{grid-column:1/-1}
  }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -46,6 +46,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="musePool">Muse 双席位：额度和地区怎么分？</option>
+<option value="trace">目标卡住了，哪一步可以先做？</option>
 <option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
 <option value="dify">Dify 暂停等人，另一项还能做吗？</option>
 <option value="wiroMedia">Wiro：附件链接失效后，怎么找回原件？</option>
@@ -67,6 +68,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
 <section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
 <section id="pool-arena" hidden><h2>两席分工 · 共用总上限</h2><div id="pool-rail" class="sync-rail" aria-label="Muse 地域与名额演练"></div></section>
+<section id="trace-arena" hidden><h2>当前目标的前置任务</h2><div id="trace-rail" class="sync-rail" aria-label="当前目标和可处理的任务"></div></section>
 <section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
 <section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
@@ -139,6 +141,7 @@ const tracks={
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  musePool:{phases:verifiedMusePoolReplay,labels:['A 领取','区域不符','A 达上限','B 做自己的单','共享上限'],poolOnly:true,defaultStep:0},
+ trace:{phases:verifiedDeliverableTraceReplay,labels:['查发布卡在哪里','验收原件后','只看独立交付'],traceOnly:true,defaultStep:0},
  windmill:{phases:verifiedWindmillBoardReplay,labels:['读权限不足','原单暂不可见','另一单已验收','核到原单'],windmillOnly:true,defaultStep:1},
  dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
  wiroMedia:{phases:verifiedWiroMediaReplay,labels:['链接失效','错件被拒','找回原件','授权已撤'],evidenceOnly:true,mediaOnly:true,defaultStep:0},
@@ -158,6 +161,7 @@ function loadTrack(key){
  $('wiro-rail').setAttribute('data-mode',track.mediaOnly?'media':'signal');
  $('wiro-heading').textContent=track.mediaOnly?'同一笔原单：附件恢复对照':'原单证据核对';
  $('pool-arena').hidden=!track.poolOnly;if(!track.poolOnly)$('pool-rail').replaceChildren();
+ $('trace-arena').hidden=!track.traceOnly;if(!track.traceOnly)$('trace-rail').replaceChildren();
  $('windmill-arena').hidden=!track.windmillOnly;if(!track.windmillOnly)$('windmill-rail').replaceChildren();
  $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
  $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
@@ -431,6 +435,21 @@ function renderZero(f,i){
   railTile('处理',proof,'合稿仍锁定',f.coverageCount===null?'lag':'steady'),
   railTile('依赖简报',f.brief==='ready'?'可以开始':'仍锁定',f.brief==='ready'?'该份报告已验收':'等待这份报告验收',f.brief==='ready'?'steady':'lag'));
 }
+const traceNames={publish:'发布整稿',alternate:'交付独立简报',source:'来源核对',unknown:'另一份材料',digest:'撰写独立简报',merge:'合稿'};
+const traceActions={
+ verify_artifact:['待验收','同一份来源同时被两个分支等待'],
+ reconcile_delivery:['查原单','送达未明，不重发'],
+ ready_for_planning:['可以安排','前置原件已验收']
+};
+const traceCaptions=['两个分支都在等同一份来源，只验收一次。另一份材料先核送达。','来源通过验收，简报可以写；发布仍在等另一份材料。','切到独立简报，只看它自己的前置，不必等另一份材料。'];
+function renderDeliverableTrace(f,i){
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=traceCaptions[i];
+ $('trace-rail').replaceChildren(
+  railTile('当前目标',traceNames[f.target.task],f.waiting.length+' 个阶段等待前置','lag'),
+  ...f.frontier.map(x=>railTile(traceNames[x.task],...traceActions[x.next],x.next==='ready_for_planning'?'steady':'lag')));
+}
 const windmillCopy={
  denied:['读权限不足','核对该流程的只读授权','已有派工回执。读权限被拒时，只检查原单的授权，不补发。'],
  missing:['原单暂不可见','核对可见范围与留存期','有回执但查不到结果。先确认工作区的可见范围和留存期，原单继续待核。'],
@@ -483,6 +502,7 @@ function renderPool(f,i){
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.poolOnly){renderPool(f,i);return;}
  if(track.windmillOnly){renderWindmill(f,i);return;}
+ if(track.traceOnly){renderDeliverableTrace(f,i);return;}
  if(track.difyOnly){renderDify(f,i);return;}
  if(track.zeroOnly){renderZero(f,i);return;}
  if(track.waitOnly){renderWait(f,i);return;}

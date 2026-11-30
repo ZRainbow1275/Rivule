@@ -306,3 +306,50 @@ test('R13 review queue offline replay is scoped to the active coordinator and ne
  A(!/helper-|receipt-|inputDigest|fence|permit|policyEpoch|cursor/.test(JSON.stringify(frames)));
  if(process.env.RIVULE_REVIEW_QUEUE_REPLAY==='1')console.log('RIVULE_REVIEW_QUEUE_REPLAY:'+JSON.stringify(frames));
 });
+
+const traceOwner=(over={})=>owner('primary','tab-one',{
+ rights:new Set(['coordinator:board:replay','coordinator:board:dependency-trace']),...over
+});
+const tracePair=(h,task,requires)=>h.append({
+ type:'add',task,id:'new-'+task,capability:'research',allowedRegions:['us'],inputDigest:artifact,requires
+});
+test('R14 deliverable dependency trace deduplicates shared blockers and distinguishes approval from unknown delivery',t=>{
+ const h=fixture(t),x=reviewBoard(h);
+ tracePair(h,'publish',['merge','digest']);tracePair(h,'alternate',['digest']);
+ x.report('independent','helper-a');x.report('source','helper-b');x.unknown();
+ const rows=()=>h.db.prepare('SELECT v, phase FROM lab_coord_outbox ORDER BY v').all();
+ const snapshot=rows(),trace=h.open().stream.inspectDeliverable(traceOwner(),'publish');
+ A.deepEqual(trace.target,{task:'publish',state:'blocked'});
+ A.deepEqual(trace.waiting,['digest','merge','publish']);
+ A.deepEqual(trace.frontier,[{task:'source',next:'verify_artifact'},{task:'unknown',next:'reconcile_delivery'}]);
+ A.deepEqual(snapshot,rows());
+ A(!new RegExp(artifact+'|helper-|receipt-|inputDigest|fence|permit|policyEpoch|cursor|alternate|independent').test(JSON.stringify(trace)));
+ x.accept('source');
+ const live=h.open().stream.inspectDeliverable(traceOwner(),'publish');
+ A.deepEqual(live.waiting,['merge','publish']);
+ A.deepEqual(live.frontier,[{task:'digest',next:'ready_for_planning'},{task:'unknown',next:'reconcile_delivery'}]);
+ const alt=h.stream.inspectDeliverable(traceOwner(),'alternate');
+ A.deepEqual(alt.frontier,[{task:'digest',next:'ready_for_planning'}]);
+ const frames=[trace,live,alt].map(({target,frontier,waiting})=>({target,frontier,waiting}));
+ if(process.env.RIVULE_TRACE_REPLAY==='1')console.log('RIVULE_TRACE_REPLAY:'+JSON.stringify(frames));
+ A.deepEqual(h.stream.inspectDeliverable(traceOwner(),'source').frontier,[]);
+ A.equal(rows().filter(x=>x.phase==='begin').length,3);
+});
+test('R15 deliverable trace distinguishes a terminal blocker from available work; no operations without dedicated grant',t=>{
+ const h=fixture(t);h.add('abandoned');h.add('available');
+ tracePair(h,'objective',['abandoned','available']);
+ h.append({type:'canceled',task:'abandoned',id:'stop-abandoned',fence:0});
+ const expected=[{task:'abandoned',next:'replan_required'},{task:'available',next:'ready_for_planning'}];
+ A.deepEqual(h.stream.inspectDeliverable(traceOwner(),'objective').frontier,expected);
+ A.throws(()=>h.stream.inspectDeliverable(reviewOwner(),'objective'),{code:'not_authorized'});
+ A.throws(()=>h.stream.reviewQueue(traceOwner()),{code:'not_authorized'});
+ A.throws(()=>h.stream.inspectDeliverable(traceOwner({fullBoard:false}),'objective'),{code:'not_authorized'});
+ A.throws(()=>h.stream.inspectDeliverable(traceOwner(),'other'),{code:'unknown_target'});
+ A.throws(()=>h.stream.inspectDeliverable(traceOwner(),{task:'objective'}),{code:'invalid_target'});
+ for(const [change,code] of [[{active:false},'not_authorized'],[{policyEpoch:'rotated'},'grant_changed']]){
+  let n=0;const tab=h.open(()=>traceOwner(++n===1?{}:change));
+  A.throws(()=>tab.stream.inspectDeliverable(null,'objective'),{code});
+  A.equal(n,2);
+ }
+ A.deepEqual(h.open().stream.inspectDeliverable(traceOwner(),'objective').frontier,expected);
+});

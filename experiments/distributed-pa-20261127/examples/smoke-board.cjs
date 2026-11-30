@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail','dify-arena','dify-rail','windmill-arena','windmill-rail','pool-arena','pool-rail'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail','dify-arena','dify-rail','trace-arena','trace-rail','windmill-arena','windmill-rail','pool-arena','pool-rail'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -281,4 +281,12 @@ for(const [i,original,peer] of [
 }
 elements.scenario.onchange({target:{value:'mcpFence'}});
 A(elements['windmill-arena'].hidden);A.equal(windmill.children.length,0);
-console.log(JSON.stringify({scenarios:23,canonicalWindmillVisibilityReplay:true,canonicalMcpAcceptanceFence:true,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+elements.scenario.onchange({target:{value:'trace'}});
+const trace=elements['trace-rail'];
+for(const [i,expected] of [[0,['发布整稿','待验收','查原单']],[1,['发布整稿','可以安排','查原单']],[2,['交付独立简报','可以安排']],[0,['发布整稿','待验收','查原单']]]){
+ elements.steps.children[i].onclick();
+ A.deepEqual(trace.children.map(x=>x.children[1].textContent),expected);
+}
+elements.scenario.onchange({target:{value:'windmill'}});
+A(elements['trace-arena'].hidden);A.equal(trace.children.length,0);
+console.log(JSON.stringify({scenarios:24,canonicalDeliverableTrace:true,canonicalWindmillVisibilityReplay:true,canonicalMcpAcceptanceFence:true,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

@@ -49,6 +49,20 @@ if(queue.length!==4||queue.some((f,i)=>!qKeys(f,'phase,queue')||
    item.task!==(i!==3&&j===0?'source':'independent')||item.waitingDirectTasks!==(item.task==='source'?2:0)))))
  throw Error('Review queue replay must use the authorized worklist and expose no data in the revoked frame');
 const qCode='const verifiedReviewQueueReplay='+JSON.stringify(queue)+';\n';
+const trace=JSON.parse(get('./verified-deliverable-trace-replay.json'));
+const traceCases=[
+ ['publish',[['source','verify_artifact'],['unknown','reconcile_delivery']],['digest','merge','publish']],
+ ['publish',[['digest','ready_for_planning'],['unknown','reconcile_delivery']],['merge','publish']],
+ ['alternate',[['digest','ready_for_planning']],['alternate']]
+];
+if(trace.length!==3||trace.some((f,i)=>{
+ const [task,frontier,waiting]=traceCases[i];
+ return !qKeys(f,'frontier,target,waiting')||!qKeys(f.target,'state,task')||
+  f.target.task!==task||f.target.state!=='blocked'||f.frontier.some(c=>!qKeys(c,'next,task'))||
+  JSON.stringify(f.frontier.map(c=>[c.task,c.next]))!==JSON.stringify(frontier)||
+  JSON.stringify(f.waiting)!==JSON.stringify(waiting);
+}))throw Error('Deliverable trace must only export verified target, waiting steps and blockers');
+const traceCode='const verifiedDeliverableTraceReplay='+JSON.stringify(trace)+';\n';
 const wait=JSON.parse(get('./verified-wait-compare-replay.json'));
 const waitStatuses=['waiting_local','expired_wait_review','delivery_unknown','receipt_available'];
 if(wait.length!==waitStatuses.length||wait.some((f,i)=>!qKeys(f,'merge,status')||
@@ -98,7 +112,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

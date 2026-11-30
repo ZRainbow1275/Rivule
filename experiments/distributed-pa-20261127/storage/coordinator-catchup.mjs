@@ -18,16 +18,16 @@ export function makeCoordinatorCatchup({enabled=false,sql,transactionSync,resolv
  const atom=f=>depth?f():transactionSync(()=>{depth++;try{return f()}finally{depth--}});
  const journal=makeSqlJournal({sql,transactionSync:atom});
  journal.prepare();
- function grant(req,review=false){
+ function grant(req,extraRight=null){
   const p=resolve(req);
   requireThat(p?.active===true&&p.role==='coordinator'&&p.fullBoard===true&&
    [p.board,p.subject,p.policyEpoch,p.view].every(id)&&p.rights instanceof Set&&p.rights.has('coordinator:board:replay')&&
-   (!review||p.rights.has('coordinator:board:review-queue')),
+   (!extraRight||p.rights.has(extraRight)),
    'not_authorized');
   return [p.board,p.subject,p.policyEpoch,p.view];
  }
- const release=(req,prior,value,review=false)=>{
-  const current=grant(req,review);
+ const release=(req,prior,value,extraRight=null)=>{
+  const current=grant(req,extraRight);
   requireThat(prior.every((v,i)=>v===current[i]),'grant_changed');
   return value;
  };
@@ -45,7 +45,7 @@ export function makeCoordinatorCatchup({enabled=false,sql,transactionSync,resolv
   // queue, but is never treated as verified bytes or authority to accept.
   reviewQueue(req){
    return atom(()=>{
-    const binding=grant(req,true),page=journal.projectAll(binding[0]);
+    const binding=grant(req,'coordinator:board:review-queue'),page=journal.projectAll(binding[0]);
     const directCounts=new Map();
     for(const downstream of page.cards){
      if(downstream.state!=='blocked')continue;
@@ -57,7 +57,37 @@ export function makeCoordinatorCatchup({enabled=false,sql,transactionSync,resolv
      task:c.task,reportedAtVersion:c.taskVersion,waitingDirectTasks:directCounts.get(c.task)??0,
     })).sort((a,b)=>b.waitingDirectTasks-a.waitingDirectTasks||a.reportedAtVersion-b.reportedAtVersion);
     const counts={reported:pending.length,deliveryUnknown:page.cards.filter(c=>c.state==='needs_review'&&c.deliveryState==='unknown').length};
-    return release(req,binding,{asOfVersion:page.asOfVersion,pending,counts},true);
+    return release(req,binding,{asOfVersion:page.asOfVersion,pending,counts},'coordinator:board:review-queue');
+   });
+  },
+  // Explain a named deliverable, not the whole board. This is a read of
+  // the current prerequisite frontier, not a forecast or a claim permit.
+  inspectDeliverable(req,task){
+   const right='coordinator:board:dependency-trace';
+   return atom(()=>{
+    const binding=grant(req,right);
+    requireThat(id(task),'invalid_target');
+    const page=journal.projectAll(binding[0]),byId=new Map(page.cards.map(c=>[c.task,c])),target=byId.get(task);
+    requireThat(target,'unknown_target');
+    const stack=[target],seen=new Set(),frontier=[],waiting=[];
+    while(stack.length){
+     const card=stack.pop();
+     if(seen.has(card.task)||card.state==='accepted')continue;
+     seen.add(card.task);
+     if(card.state==='blocked'){
+      waiting.push(card.task);
+      for(const dep of card.dependencies)if(dep.state!=='accepted')stack.push(byId.get(dep.task));
+     }else{
+      const next=card.state==='reported'?'verify_artifact':
+       card.state==='needs_review'?({owner_input_required:'owner_input',unknown:'reconcile_delivery'}[card.deliveryState]??'inspect_original_run'):
+       card.state==='ready'?'ready_for_planning':
+       ['failed','canceled'].includes(card.state)?'replan_required':'in_progress';
+      frontier.push({task:card.task,next});
+     }
+    }
+    const cmp=(a,b)=>a<b?-1:a>b?1:0;
+    frontier.sort((a,b)=>cmp(a.task,b.task));waiting.sort(cmp);
+    return release(req,binding,{asOfVersion:page.asOfVersion,target:{task,state:target.state},frontier,waiting},right);
    });
   },
   poll(req,previous){

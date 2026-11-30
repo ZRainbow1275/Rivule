@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 for(const [file,pattern,marker,target,count] of [
+ ['coordinator-catchup','R14 deliverable dependency trace','RIVULE_TRACE_REPLAY','deliverable-trace',3],
  ['muse-scoped-fixture','Muse pool durable replay','RIVULE_MUSE_POOL_REPLAY','muse-pool',5],
  ['windmill-board-fixture','Windmill read visibility replay','RIVULE_WINDMILL_BOARD_REPLAY','windmill-board',4],
  ['dify-board-fixture','original Dify pause','RIVULE_DIFY_REPLAY','dify',5],

@@ -1,0 +1,58 @@
+[
+  {
+    "target": {
+      "task": "publish",
+      "state": "blocked"
+    },
+    "frontier": [
+      {
+        "task": "source",
+        "next": "verify_artifact"
+      },
+      {
+        "task": "unknown",
+        "next": "reconcile_delivery"
+      }
+    ],
+    "waiting": [
+      "digest",
+      "merge",
+      "publish"
+    ]
+  },
+  {
+    "target": {
+      "task": "publish",
+      "state": "blocked"
+    },
+    "frontier": [
+      {
+        "task": "digest",
+        "next": "ready_for_planning"
+      },
+      {
+        "task": "unknown",
+        "next": "reconcile_delivery"
+      }
+    ],
+    "waiting": [
+      "merge",
+      "publish"
+    ]
+  },
+  {
+    "target": {
+      "task": "alternate",
+      "state": "blocked"
+    },
+    "frontier": [
+      {
+        "task": "digest",
+        "next": "ready_for_planning"
+      }
+    ],
+    "waiting": [
+      "alternate"
+    ]
+  }
+]
