@@ -3,12 +3,13 @@
 // notifications or network requests are persisted here.
 import {createHash} from 'node:crypto';
 import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
+import {classifyWindmillPinnedFlowFixture} from '../adapter/windmill-pinned-flow-fixture.mjs';
 import {classifyDifyWorkflowFixture} from '../adapter/dify-workflow-readback-fixture.mjs';
 import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egress.mjs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
 import {isMcpSkillSlot,needsMcpSkillCommit,isExpectedMcpSkillWriter} from './mcp-skill-authority.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
-export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture,enlistMcpSkillFixture}) {
+export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture,windmillFixture,enlistMcpSkillFixture}) {
  if(typeof sql?.exec!=='function'||typeof transactionSync!=='function')throw new TypeError('transactional SQL required');
  if(enlistMcpSkillFixture!==undefined&&typeof enlistMcpSkillFixture!=='function')
   throw TypeError('host fixture enlistment must be a function');
@@ -258,6 +259,40 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
    attestation:{verified:true,scope,task,fence,key,worker:current.worker,lane:current.lane,digest,receipt:runId,inputDigest,verdict,artifact}},j);
   return {state:x.state,recorded:out.committed};
  });
+ // Read-only and fixture-only. A missing remote read never releases the
+ // original lease, creates another begin or changes downstream dependencies.
+ const inspectWindmillFixture=(request,{scope,task,fence,expectedVersion})=>transactionSync(()=>{
+  if(windmillFixture?.enabled!==true||typeof windmillFixture.resolve!=='function')throw new BoardConflict('windmill_fixture_disabled');
+  const key=attemptKey(scope,task,fence),target=Object.freeze({scope,task,fence,key});
+  const grant=()=>{
+   const g=windmillFixture.resolve(request,target);
+   if(g?.auth?.scope!==scope||g.auth.role!=='coordinator'||!valid(g.auth.subject)||!valid(g.epoch)||
+      g.scope!==scope||g.task!==task||g.fence!==fence||g.key!==key||g.mayReadTask!==true||
+      !valid(g.worker)||!valid(g.lane))
+    throw new BoardConflict('windmill_fixture_not_authorized');
+   return g;
+  };
+  const g=grant(),j=read(scope);
+  const p=projectBoard(j,{scope,selected:[task],readable:[task]});
+  const c=p.cards[0],state=x=>Object.freeze({state:x});
+  if(p.asOfVersion!==expectedVersion||c?.fence!==fence||c.worker!==g.worker||c.state!=='running')return state('stale_or_closed');
+  const matching=j.events.filter(e=>e.command.task===task&&e.command.fence===fence);
+  const add=j.events.find(e=>e.command.task===task&&e.command.type==='add');
+  const claim=j.events.filter(e=>e.command.task===task&&e.command.type==='claim')[fence-1];
+  const starts=matching.filter(e=>e.command.type==='begin'&&e.subject===g.worker);
+  const receipts=matching.filter(e=>e.command.type==='acknowledged'&&e.subject===g.worker);
+  const {binding}=g;
+  if(starts.length!==1||receipts.length!==1||receipts[0].version<=starts[0].version||
+     claim?.meta?.route?.provider!=='windmill-pinned-flow'||claim.meta.route.lane!==g.lane||
+     claim.meta.route.worker!==g.worker||receipts[0].command.receipt!==binding?.jobId||
+     add?.command.inputDigest!==binding?.inputDigest) return state('original_binding_unproven');
+  const seal=x=>JSON.stringify([x.auth.subject,x.epoch,x.worker,x.lane,x.binding?.instance,x.binding?.workspace,
+    x.binding?.flowPath,x.binding?.versionId,x.binding?.attemptTag,x.binding?.inputDigest,x.binding?.jobId]);
+  const frozen=seal(g);
+  const result=classifyWindmillPinnedFlowFixture({enabled:true,binding,read:g.read});
+  if(seal(grant())!==frozen)throw new BoardConflict('windmill_fixture_grant_changed');
+  return state(result.state);
+ });
  const project=input=>transactionSync(()=>projectBoard(read(input.scope),input));
  // Host-only complete projection; wrappers must explicitly authorize the
  // board and choose which (if any) readers can receive this snapshot.
@@ -279,5 +314,5 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
   if(!isExpectedMcpSkillWriter(decision))throw new BoardConflict('mcp_skill_host_commit_required');
   return commit(decision,undefined,mcpSkillAuthority);
  }));
- return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult,recordDifyFixture});
+ return Object.freeze({prepare,append,project,projectAll,preview,outboxAfter,inspectChoice,claimChoice,beginChoice,inspectMockEgress,inspectMockWait,consumeMockEgress,closeMockEgress,recordMockReceipt,recordMockResult,recordDifyFixture,inspectWindmillFixture});
 }

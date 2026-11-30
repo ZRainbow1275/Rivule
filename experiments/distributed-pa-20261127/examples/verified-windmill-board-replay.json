@@ -1,0 +1,30 @@
+[
+  {
+    "phase": "denied",
+    "decision": "read_not_authorized",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "missing",
+    "decision": "original_job_unavailable",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "peer_ready",
+    "decision": "original_job_unavailable",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "review_only",
+    "decision": "awaiting_coordinator_review",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]

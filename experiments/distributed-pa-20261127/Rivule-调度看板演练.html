@@ -18,6 +18,11 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  .board:has(#wiro-rail[data-mode=media]) #steps,#wiro-rail[data-mode=media]{grid-template-columns:repeat(2,minmax(0,1fr))}
  #wiro-rail[data-mode=media]>.sync-tile:last-child{grid-column:1/-1}
 }
+ .board:has(#windmill-arena:not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+ @media(max-width:540px){
+  .board:has(#windmill-arena:not([hidden])) #steps,#windmill-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #windmill-rail>.sync-tile:last-child{grid-column:1/-1}
+ }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
 <section class="board"><header><div><h2>调度回放</h2><small id="clock"></small></div><span class="place">模拟数据 · 无联网</span></header>
@@ -41,6 +46,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="waitCompare">冷重启：租约到期，还是送达未知？</option>
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="musePool">Muse 双席位：额度和地区怎么分？</option>
+<option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
 <option value="dify">Dify 暂停等人，另一项还能做吗？</option>
 <option value="wiroMedia">Wiro：附件链接失效后，怎么找回原件？</option>
 <option value="muse">两个独立 Muse 席位</option>
@@ -61,6 +67,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <div id="review-next" class="sync-rail" aria-label="待核送达和下游进度"></div></section>
 <section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
 <section id="pool-arena" hidden><h2>两席分工 · 共用总上限</h2><div id="pool-rail" class="sync-rail" aria-label="Muse 地域与名额演练"></div></section>
+<section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
 <section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
 <section id="wiro-arena" hidden><h2 id="wiro-heading">原单证据核对</h2><div id="wiro-rail" class="sync-rail" aria-label="收到的信号、原单证据和后续操作"></div></section>
@@ -70,6 +77,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <script>
 const verifiedMcpFenceReplay=[{"scope":"skill-rehearsal","schema":1,"asOfVersion":7,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"peer","state":"ready"},{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"ready","worker":null,"taskVersion":2,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"reviewFence":{"phase":"generic_held","runs":1}},{"scope":"skill-rehearsal","schema":1,"asOfVersion":12,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"peer","state":"accepted"},{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"accepted","worker":"peer-seat","taskVersion":12,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"reviewFence":{"phase":"peer_accepted","runs":1}},{"scope":"skill-rehearsal","schema":1,"asOfVersion":12,"cards":[{"task":"merge","state":"blocked","worker":null,"taskVersion":3,"dependencies":[{"task":"peer","state":"accepted"},{"task":"registry-summary","state":"reported"}]},{"task":"peer","state":"accepted","worker":"peer-seat","taskVersion":12,"dependencies":[]},{"task":"registry-summary","state":"reported","worker":"local-fixture-tool","taskVersion":7,"dependencies":[]}],"reviewFence":{"phase":"original_preview","runs":1}},{"scope":"skill-rehearsal","schema":1,"asOfVersion":13,"cards":[{"task":"merge","state":"ready","worker":null,"taskVersion":3,"dependencies":[{"task":"peer","state":"accepted"},{"task":"registry-summary","state":"accepted"}]},{"task":"peer","state":"accepted","worker":"peer-seat","taskVersion":12,"dependencies":[]},{"task":"registry-summary","state":"accepted","worker":"local-fixture-tool","taskVersion":13,"dependencies":[]}],"reviewFence":{"phase":"original_accepted","runs":1}}];
 const verifiedMusePoolReplay=[{"phase":"first_seat","slots":1,"other":"ready"},{"phase":"region_denied","slots":1,"other":"ready"},{"phase":"seat_limit","slots":1,"other":"ready"},{"phase":"peer_claimed","slots":2,"other":"leased"},{"phase":"shared_limit","slots":2,"other":"accepted"}];
+const verifiedWindmillBoardReplay=[{"phase":"denied","decision":"read_not_authorized","peer":"ready","merge":"blocked","begins":1},{"phase":"missing","decision":"original_job_unavailable","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_ready","decision":"original_job_unavailable","peer":"accepted","merge":"blocked","begins":1},{"phase":"review_only","decision":"awaiting_coordinator_review","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedDifyReplay=[{"phase":"original_received","main":"running","peer":"ready","merge":"blocked"},{"phase":"owner_input","main":"owner_input_required","peer":"ready","merge":"blocked"},{"phase":"peer_accepted","main":"owner_input_required","peer":"accepted","merge":"blocked"},{"phase":"original_reported","main":"reported","peer":"accepted","merge":"blocked"},{"phase":"original_accepted","main":"accepted","peer":"accepted","merge":"ready"}];
 const verifiedWiroMediaReplay=[{"phase":"unavailable","decision":"artifact_unavailable"},{"phase":"replaced","decision":"media_scope_unproven"},{"phase":"restored","decision":"awaiting_coordinator_review"},{"phase":"revoked","decision":"scope_unproven"}];
 const verifiedBoundedZeroReplay=[{"case":"missing","state":"artifact_unavailable","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"truncated","state":"search_incomplete","coverageCount":null,"matchCount":null,"brief":"blocked","merge":"blocked"},{"case":"reported","state":"awaiting_coordinator_review","coverageCount":3,"matchCount":0,"brief":"blocked","merge":"blocked"},{"case":"accepted","state":"accepted_bounded_zero","coverageCount":3,"matchCount":0,"brief":"ready","merge":"blocked"}];
@@ -581,6 +589,7 @@ const tracks={
  waitCompare:{phases:verifiedWaitCompareReplay,labels:['租内等待','租约到期','送达未知','找到回执'],waitOnly:true,defaultStep:1},
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  musePool:{phases:verifiedMusePoolReplay,labels:['A 领取','区域不符','A 达上限','B 做自己的单','共享上限'],poolOnly:true,defaultStep:0},
+ windmill:{phases:verifiedWindmillBoardReplay,labels:['读权限不足','原单暂不可见','另一单已验收','核到原单'],windmillOnly:true,defaultStep:1},
  dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
  wiroMedia:{phases:verifiedWiroMediaReplay,labels:['链接失效','错件被拒','找回原件','授权已撤'],evidenceOnly:true,mediaOnly:true,defaultStep:0},
  muse:{phases:runCoordinationExample().phases,
@@ -599,6 +608,7 @@ function loadTrack(key){
  $('wiro-rail').setAttribute('data-mode',track.mediaOnly?'media':'signal');
  $('wiro-heading').textContent=track.mediaOnly?'同一笔原单：附件恢复对照':'原单证据核对';
  $('pool-arena').hidden=!track.poolOnly;if(!track.poolOnly)$('pool-rail').replaceChildren();
+ $('windmill-arena').hidden=!track.windmillOnly;if(!track.windmillOnly)$('windmill-rail').replaceChildren();
  $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
  $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
  $('wait-arena').hidden=!track.waitOnly;if(!track.waitOnly)$('wait-rail').replaceChildren();
@@ -871,6 +881,22 @@ function renderZero(f,i){
   railTile('处理',proof,'合稿仍锁定',f.coverageCount===null?'lag':'steady'),
   railTile('依赖简报',f.brief==='ready'?'可以开始':'仍锁定',f.brief==='ready'?'该份报告已验收':'等待这份报告验收',f.brief==='ready'?'steady':'lag'));
 }
+const windmillCopy={
+ denied:['读权限不足','核对该流程的只读授权','已有派工回执。读权限被拒时，只检查原单的授权，不补发。'],
+ missing:['原单暂不可见','核对可见范围与留存期','有回执但查不到结果。先确认工作区的可见范围和留存期，原单继续待核。'],
+ peer_ready:['原单暂不可见','仍待核对，不重发','重开看板后，独立任务可以验收；合稿继续等原单。'],
+ review_only:['核到原单 · 待验收','相符结果，仅供预览','查到同一笔原单和相符结果。只读预览不会替主 Agent 验收。']
+};
+function renderWindmill(f,i){
+ const [label,next,caption]=windmillCopy[f.phase];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=caption;
+ $('windmill-rail').replaceChildren(
+  railTile('Windmill 原单',label,next,f.phase==='review_only'?'steady':'lag'),
+  railTile('独立任务',f.peer==='accepted'?'已验收':'可以开始','使用另一席位','steady'),
+  railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等主 Agent 验收','lag'));
+}
 const difyCopy={
  original_received:['执行中','原运行已确认','可以开始','原单和独立任务分别占用自己的席位。'],
  owner_input:['等人工输入','沿原单查，不代答','可以开始','Dify 暂停。看板不提交表单，独立席位照常工作。'],
@@ -906,6 +932,7 @@ function renderPool(f,i){
 }
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.poolOnly){renderPool(f,i);return;}
+ if(track.windmillOnly){renderWindmill(f,i);return;}
  if(track.difyOnly){renderDify(f,i);return;}
  if(track.zeroOnly){renderZero(f,i);return;}
  if(track.waitOnly){renderWait(f,i);return;}
