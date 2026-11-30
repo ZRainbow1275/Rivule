@@ -18,10 +18,10 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  .board:has(#wiro-rail[data-mode=media]) #steps,#wiro-rail[data-mode=media]{grid-template-columns:repeat(2,minmax(0,1fr))}
  #wiro-rail[data-mode=media]>.sync-tile:last-child{grid-column:1/-1}
 }
- .board:has(#windmill-arena:not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .board:has(:is(#windmill-arena,#langflow-arena):not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
  @media(max-width:540px){
-  .board:has(#windmill-arena:not([hidden])) #steps,#windmill-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #trace-rail>.sync-tile:first-child,#windmill-rail>.sync-tile:last-child{grid-column:1/-1}
+  .board:has(:is(#windmill-arena,#langflow-arena):not([hidden])) #steps,#windmill-rail,#langflow-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail)>.sync-tile:last-child{grid-column:1/-1}
  }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -47,6 +47,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="wiro">Wiro：回调说完成，原单交稿了吗？</option>
 <option value="musePool">Muse 双席位：额度和地区怎么分？</option>
 <option value="trace">目标卡住了，哪一步可以先做？</option>
+<option value="langflow">Langflow：读到一半，部署换了</option>
 <option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
 <option value="dify">Dify 暂停等人，另一项还能做吗？</option>
 <option value="wiroMedia">Wiro：附件链接失效后，怎么找回原件？</option>
@@ -69,6 +70,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="zero-arena" hidden><h2>零命中：先核对查过的范围</h2><div id="zero-rail" class="sync-rail" aria-label="原件状态、证据与下游"></div></section>
 <section id="pool-arena" hidden><h2>两席分工 · 共用总上限</h2><div id="pool-rail" class="sync-rail" aria-label="Muse 地域与名额演练"></div></section>
 <section id="trace-arena" hidden><h2>当前目标的前置任务</h2><div id="trace-rail" class="sync-rail" aria-label="当前目标和可处理的任务"></div></section>
+<section id="langflow-arena" hidden><h2>新部署的核验记录，不能替旧单作证</h2><div id="langflow-rail" class="sync-rail" aria-label="部署证据、独立任务与合稿"></div></section>
 <section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
 <section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
 <section id="wait-arena" hidden><h2>原单等待状态</h2><div id="wait-rail" class="sync-rail" aria-label="原尝试、建议操作与合稿"></div></section>
@@ -142,6 +144,7 @@ const tracks={
  wiro:{phases:verifiedWiroReplay,labels:['重复通知','平台代答','别单先完','两处不一致','原单有产物'],evidenceOnly:true,defaultStep:0},
  musePool:{phases:verifiedMusePoolReplay,labels:['A 领取','区域不符','A 达上限','B 做自己的单','共享上限'],poolOnly:true,defaultStep:0},
  trace:{phases:verifiedDeliverableTraceReplay,labels:['查发布卡在哪里','验收原件后','只看独立交付'],traceOnly:true,defaultStep:0},
+ langflow:{phases:verifiedLangflowIsolationReplay,labels:['正常预览','部署变动','独立任务交付','新部署复核'],langflowOnly:true,defaultStep:0},
  windmill:{phases:verifiedWindmillBoardReplay,labels:['读权限不足','原单暂不可见','另一单已验收','核到原单'],windmillOnly:true,defaultStep:1},
  dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
  wiroMedia:{phases:verifiedWiroMediaReplay,labels:['链接失效','错件被拒','找回原件','授权已撤'],evidenceOnly:true,mediaOnly:true,defaultStep:0},
@@ -162,6 +165,7 @@ function loadTrack(key){
  $('wiro-heading').textContent=track.mediaOnly?'同一笔原单：附件恢复对照':'原单证据核对';
  $('pool-arena').hidden=!track.poolOnly;if(!track.poolOnly)$('pool-rail').replaceChildren();
  $('trace-arena').hidden=!track.traceOnly;if(!track.traceOnly)$('trace-rail').replaceChildren();
+ $('langflow-arena').hidden=!track.langflowOnly;if(!track.langflowOnly)$('langflow-rail').replaceChildren();
  $('windmill-arena').hidden=!track.windmillOnly;if(!track.windmillOnly)$('windmill-rail').replaceChildren();
  $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
  $('zero-arena').hidden=!track.zeroOnly;if(!track.zeroOnly)$('zero-rail').replaceChildren();
@@ -450,6 +454,22 @@ function renderDeliverableTrace(f,i){
   railTile('当前目标',traceNames[f.target.task],f.waiting.length+' 个阶段等待前置','lag'),
   ...f.frontier.map(x=>railTile(traceNames[x.task],...traceActions[x.next],x.next==='ready_for_planning'?'steady':'lag')));
 }
+const langflowCopy={
+ preview:['原结果待验收','原部署与核验记录相符','读回与原单相符的结果。主 Agent 仍需验收。'],
+ discarded:['本次结果已丢弃','读回期间原部署变了','读取期间镜像和流程被更换。刚读到的结果不进入验收，原单保留。'],
+ peer_ready:['原单待核','保留旧单，不重派','独立简报已验收。合稿仍等原单，不会因为另一项结束而放行。'],
+ fresh_other:['新部署不能替旧单','核对原部署与原回执','新部署的检查全过，也只说明新部署。原任务仍绑定旧部署。']
+};
+function renderLangflow(f,i){
+ const [label,next,caption]=langflowCopy[f.phase];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=caption;
+ $('langflow-rail').replaceChildren(
+  railTile('Langflow 原单',label,next,f.decision==='awaiting_coordinator_review'?'steady':'lag'),
+  railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
+  railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等主 Agent 验收','lag'));
+}
 const windmillCopy={
  denied:['读权限不足','核对该流程的只读授权','已有派工回执。读权限被拒时，只检查原单的授权，不补发。'],
  missing:['原单暂不可见','核对可见范围与留存期','有回执但查不到结果。先确认工作区的可见范围和留存期，原单继续待核。'],
@@ -501,6 +521,7 @@ function renderPool(f,i){
 }
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.poolOnly){renderPool(f,i);return;}
+ if(track.langflowOnly){renderLangflow(f,i);return;}
  if(track.windmillOnly){renderWindmill(f,i);return;}
  if(track.traceOnly){renderDeliverableTrace(f,i);return;}
  if(track.difyOnly){renderDify(f,i);return;}

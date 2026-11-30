@@ -1,0 +1,30 @@
+[
+  {
+    "phase": "preview",
+    "decision": "awaiting_coordinator_review",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "discarded",
+    "decision": "isolation_preflight_held",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "peer_ready",
+    "decision": "isolation_preflight_held",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "fresh_other",
+    "decision": "isolation_preflight_held",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]

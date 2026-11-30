@@ -94,6 +94,15 @@ if(dify.length!==5||dify.some((f,i)=>!qKeys(f,'main,merge,peer,phase')||
  !difyCases[i].every((v,j)=>v===[f.phase,f.main,f.peer,f.merge][j])))
  throw Error('Dify replay must preserve the separate hold, readback and acceptance');
 const difyCode='const verifiedDifyReplay='+JSON.stringify(dify)+';\n';
+const langflow=JSON.parse(get('./verified-langflow-isolation-replay.json'));
+const langflowCases=[
+ ['preview','awaiting_coordinator_review','ready'],['discarded','isolation_preflight_held','ready'],
+ ['peer_ready','isolation_preflight_held','accepted'],['fresh_other','isolation_preflight_held','accepted']
+];
+if(langflow.length!==4||langflow.some((f,i)=>!qKeys(f,'begins,decision,merge,peer,phase')||
+ f.begins!==1||f.merge!=='blocked'||!langflowCases[i].every((v,j)=>v===[f.phase,f.decision,f.peer][j])))
+ throw Error('Langflow replay must keep the original result held during a deployment shift and let independent work advance');
+const langflowCode='const verifiedLangflowIsolationReplay='+JSON.stringify(langflow)+';\n';
 const windmill=JSON.parse(get('./verified-windmill-board-replay.json'));
 const windmillCases=[
  ['denied','read_not_authorized','ready'],['missing','original_job_unavailable','ready'],
@@ -112,7 +121,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

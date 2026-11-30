@@ -6,6 +6,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {makeLangflowIsolatedReadback} from '../storage/langflow-isolated-readback.mjs';
+import {makeSqlJournal} from "../storage/sql-journal.mjs";
 
 const now=200000,flowId='10000000-0000-0000-0000-000000000001',jobId='20000000-0000-0000-0000-000000000001';
 const h=s=>createHash('sha256').update(s).digest('hex');
@@ -104,4 +105,60 @@ test('post-preflight provider statuses and mismatched artifacts stay distinct an
  A.deepEqual(inspect(f),{state:'awaiting_expected_artifact'});
  f.set('observed',{...o,body:{...o.body,job_id:'other'}});
  A.deepEqual(inspect(f),{state:'original_job_unproven'});
+});
+
+test('Langflow deployment changed replay: discard already read evidence while an independent task advances',t=>{
+ const f=fixture(t),dir=mkdtempSync(join(tmpdir(),'rivule-langflow-board-'));
+ const file=join(dir,'board.sqlite'),scope='deployment-replay',task=f.get('original').task,peer='brief',merge='combine';
+ const makeBoard=()=>{
+  const db=new DatabaseSync(file);
+  const journal=makeSqlJournal({
+   sql:{exec(q,...a){return q.startsWith('SELECT')?db.prepare(q).all(...a):a.length?db.prepare(q).run(...a):db.exec(q);}},
+   transactionSync(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
+  });
+  journal.prepare();return {db,...journal};
+ };
+ const left=makeBoard(),right=makeBoard();
+ t.after(()=>{left.db.close();right.db.close();rmSync(dir,{recursive:true,force:true});});
+ const owner={scope,role:'coordinator',subject:'owner'};
+ const seat={scope,role:'worker',subject:'flow-seat'},parallel={scope,role:'worker',subject:'brief-seat'};
+ const route=(worker,provider)=>({provider,lane:provider,worker:worker.subject,ready:true,authorized:true,capabilities:['verify'],dataRegions:['us']});
+ const write=(b,v,auth,name,type,fields={},profile)=>b.append({auth,at:v+20,expectedVersion:v,
+  command:{id:'ev-'+(v+1),task:name,type,...fields},profile});
+ for(const [v,name,requires] of [[0,task,[]],[1,peer,[]],[2,merge,[task,peer]]])
+  A(write(left,v,owner,name,'add',{capability:'verify',inputDigest:h(name===task?input:name),requires,allowedRegions:['us']}).committed);
+ const run=(b,v,worker,name,provider,receipt)=>{
+  const profile=route(worker,provider);
+  A(write(b,v,worker,name,'claim',{worker:worker.subject,leaseMs:500},profile).committed);
+  A(write(b,v+1,worker,name,'begin',{fence:1},profile).committed);
+  A(write(b,v+2,worker,name,'acknowledged',{fence:1,receipt}).committed);
+ };
+ run(left,3,seat,task,'langflow-fixture',jobId);
+ const frames=[];
+ const history=()=>JSON.stringify([left.db.prepare('SELECT * FROM lab_coord_event ORDER BY v').all(),left.outboxAfter(scope)]);
+ const take=(phase,want)=>{
+  const before=history(),obs=inspect(f);A.equal(history(),before);A.deepEqual(obs,want);
+  const cards=Object.fromEntries(left.projectAll(scope).cards.map(x=>[x.task,x.state]));
+  A.equal(cards[task],'running');A.equal(cards[merge],'blocked');
+  frames.push({phase,decision:obs.state,peer:cards[peer],merge:cards[merge],
+   begins:left.outboxAfter(scope).filter(x=>x.task===task&&x.phase==='begin').length});
+ };
+ take('preview',{state:'awaiting_coordinator_review',artifactDigest:h(text)});
+ const d=f.get('deployment'),p=f.get('probes');
+ const replacement={deployment:'b',imageDigest:h('image-b'),graphDigest:h('graph-b')};
+ f.onRead(()=>{f.set('deployment',{...d,...replacement});f.set('probes',{...p,...replacement});});
+ take('discarded',{state:'isolation_preflight_held',reason:'boundary_changed_during_read'});f.onRead(undefined);
+ run(right,6,parallel,peer,'other-fixture','peer-receipt');
+ A(write(right,9,parallel,peer,'reported',{fence:1,receipt:'peer-receipt',artifact:h(peer)}).committed);
+ A(write(right,10,owner,peer,'accept',{fence:1,artifact:h(peer)}).committed);
+ take('peer_ready',{state:'isolation_preflight_held',reason:'original_deployment_changed'});
+ f.set('probes',{...p,...replacement,observedAt:now});
+ take('fresh_other',{state:'isolation_preflight_held',reason:'original_deployment_changed'});
+ A.equal(f.readCount(),2);
+ A.deepEqual(frames.map(x=>[x.peer,x.merge,x.begins]),[
+  ['ready','blocked',1],['ready','blocked',1],['accepted','blocked',1],['accepted','blocked',1]
+ ]);
+ const replay=JSON.stringify(frames);
+ for(const privateValue of [text,input,jobId,flowId,h(text),d.storage,h('image-b')])A(!replay.includes(privateValue));
+ if(process.env.RIVULE_LANGFLOW_BOARD_REPLAY==='1')console.log('RIVULE_LANGFLOW_BOARD_REPLAY:'+replay);
 });
