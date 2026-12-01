@@ -4,7 +4,7 @@ const html=readFileSync(process.argv[2]??'Rivule-调度看板演练.html','utf8'
 A(html.includes("default-src 'none'"));
 const run=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const elem=()=>({children:[],attrs:{},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},setAttribute(k,v){this.attrs[k]=v}});
-const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail','dify-arena','dify-rail','trace-arena','trace-rail','windmill-arena','windmill-rail','langflow-arena','langflow-rail','gumloop-arena','gumloop-rail','region-arena','region-rail','nod-arena','nod-rail','pool-arena','pool-rail'].map(x=>[x,elem()]));
+const elements=Object.fromEntries(['scenario','steps','clock','caption','cn','foreign','join','first-heading','second-heading','sync-rail','skill-rail','access-rail','settled-rail','dispatch-rail','reviewed-rail','egress-rail','closure-rail','receipt-rail','access-lock','lanes','wiro-arena','wiro-heading','wiro-rail','review-arena','review-worklist','review-next','review-lock','wait-arena','wait-rail','zero-arena','zero-rail','dify-arena','dify-rail','trace-arena','trace-rail','windmill-arena','windmill-rail','langflow-arena','langflow-rail','gumloop-arena','gumloop-rail','region-arena','region-rail','provider-preflight-arena','provider-preflight-rail','nod-arena','nod-rail','pool-arena','pool-rail'].map(x=>[x,elem()]));
 vm.runInNewContext(run,{document:{getElementById:x=>elements[x],createElement:elem},structuredClone});
 const check=(step,cn,us,merge)=>{
  elements.steps.children[step].onclick();
@@ -334,4 +334,15 @@ for(const i of [0,1,2,3,4,2,0]){
 }
 elements.scenario.onchange({target:{value:'nod'}});
 A(elements['region-arena'].hidden);A.equal(region.children.length,0);
-console.log(JSON.stringify({scenarios:28,canonicalRegionalStatusOnly:true,canonicalNodCorrection:true,canonicalGumloopQueueReplay:true,canonicalLangflowIsolationReplay:true,canonicalDeliverableTrace:true,canonicalWindmillVisibilityReplay:true,canonicalMcpAcceptanceFence:true,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));
+elements.scenario.onchange({target:{value:'provider-preflight'}});
+const preflight=elements['provider-preflight-rail'];
+A(!elements['provider-preflight-arena'].hidden);A(elements.lanes.hidden);
+for(const i of [0,1,2,3,2,0,3]){
+ elements.steps.children[i].onclick();
+ const states=['拦截：权限太宽','拦截：权限太宽','拦截：含写入权限','通过：只读范围演练'];
+ A.deepEqual(preflight.children.map(x=>x.children[1].textContent),[states[i],i>0?'已验收':'可以开始','仍锁定']);
+ A.match(preflight.children[2].children[2].textContent,/原任务只派 1 次/);
+}
+elements.scenario.onchange({target:{value:'region'}});
+A(elements['provider-preflight-arena'].hidden);A.equal(preflight.children.length,0);
+console.log(JSON.stringify({scenarios:29,canonicalProviderScopePreflight:true,canonicalRegionalStatusOnly:true,canonicalNodCorrection:true,canonicalGumloopQueueReplay:true,canonicalLangflowIsolationReplay:true,canonicalDeliverableTrace:true,canonicalWindmillVisibilityReplay:true,canonicalMcpAcceptanceFence:true,canonicalMusePoolReplay:true,canonicalDifyReplay:true,canonicalWiroMediaReplay:true,canonicalBoundedZero:true,canonicalWaitComparison:true,canonicalReviewQueueReplay:true,canonicalMcpPostRunReplay:true,canonicalWiroEvidenceReplay:true,canonicalMockArtifactReplay:true,canonicalMockReceiptReplay:true,canonicalMockClosureReplay:true,canonicalMockEgressReplay:true,canonicalReviewedDispatch:true,canonicalDispatchPreview:true,canonicalSettledDeliveryReplay:true,canonicalAccessRevocationReplay:true,noProviderIO:true,canonicalQwenPawReplay:true,canonicalViktorReplay:true,canonicalCoordinatorReplay:true,canonicalMcpSkillReplay:true}));

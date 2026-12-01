@@ -126,6 +126,17 @@ if(nod.length!==5||nod.some((f,i)=>!qKeys(f,'begins,decision,merge,peer,phase')|
  f.begins!==1||f.merge!=='blocked'||!nodCases[i].every((v,j)=>v===[f.phase,f.decision,f.peer][j])))
  throw Error('Nod replay must preserve native-session wait and coordinator acceptance boundaries');
 const nodCode='const verifiedNodCorrectionReplay='+JSON.stringify(nod)+';\n';
+const preflight=JSON.parse(get('./verified-provider-preflight-replay.json'));
+const preflightCases=[
+ ['broad_project','provider_key_broader_than_read','ready'],
+ ['independent_peer_done','provider_key_broader_than_read','accepted'],
+ ['new_binding_extra_write','provider_scope_not_verified','accepted'],
+ ['exact_scope_demo','scope_matches_rehearsal_only','accepted']
+];
+if(preflight.length!==4||preflight.some((f,i)=>!qKeys(f,'begins,merge,peer,phase,preflight')||
+ f.begins!==1||f.merge!=='blocked'||!preflightCases[i].every((v,j)=>v===[f.phase,f.preflight,f.peer][j])))
+ throw Error('Provider scope replay must never move the original task or unlock review');
+const preflightCode='const verifiedProviderPreflightReplay='+JSON.stringify(preflight)+';\n';
 const regionMirror=JSON.parse(get('./verified-region-status-replay.json'));
 const regionCases=[
  ['private','status_not_visible','ready'],['origin_wait','owner_input_at_origin','ready'],
@@ -154,7 +165,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+regionCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+preflightCode+regionCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

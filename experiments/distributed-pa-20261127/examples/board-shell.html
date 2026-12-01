@@ -22,8 +22,8 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena):not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
  @media(max-width:540px){
   .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena):not([hidden])) #steps,#windmill-rail,#langflow-rail,#gumloop-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .board:has(:is(#nod-arena,#region-arena):not([hidden])) #steps,#nod-rail,#region-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail,#nod-rail,#region-rail)>.sync-tile:last-child{grid-column:1/-1}
+  .board:has(:is(#nod-arena,#region-arena):not([hidden])) #steps,#nod-rail,#region-rail,#provider-preflight-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail,#nod-rail,#region-rail,#provider-preflight-rail)>.sync-tile:last-child{grid-column:1/-1}
  }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -50,6 +50,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="musePool">Muse 双席位：额度和地区怎么分？</option>
 <option value="trace">目标卡住了，哪一步可以先做？</option>
 <option value="langflow">Langflow：读到一半，部署换了</option>
+<option value="provider-preflight">接入前检查：这把钥匙能不能只读？</option>
 <option value="region">跨区看板：只看状态，原地确认</option>
 <option value="nod">Nod：更正后，旧的确认还算数吗？</option>
 <option value="gumloop">Gumloop：原单出了队列，就算做完了吗？</option>
@@ -76,6 +77,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="pool-arena" hidden><h2>两席分工 · 共用总上限</h2><div id="pool-rail" class="sync-rail" aria-label="Muse 地域与名额演练"></div></section>
 <section id="trace-arena" hidden><h2>当前目标的前置任务</h2><div id="trace-rail" class="sync-rail" aria-label="当前目标和可处理的任务"></div></section>
 <section id="langflow-arena" hidden><h2>新部署的核验记录，不能替旧单作证</h2><div id="langflow-rail" class="sync-rail" aria-label="部署证据、独立任务与合稿"></div></section>
+<section id="provider-preflight-arena" hidden><h2>凭据权限对照</h2><div id="provider-preflight-rail" class="sync-rail" aria-label="凭据检查、独立工作与合稿"></div></section>
 <section id="region-arena" hidden><h2>跨区只显示任务状态</h2><div id="region-rail" class="sync-rail" aria-label="跨区席位所见、独立简报与合稿"></div></section>
 <section id="nod-arena" hidden><h2>更正只替换原任务的等待</h2><div id="nod-rail" class="sync-rail" aria-label="原任务、独立简报与合稿"></div></section>
 <section id="gumloop-arena" hidden><h2>排队、进入会话、执行完成，是三件事</h2><div id="gumloop-rail" class="sync-rail" aria-label="原单证据、独立简报与合稿"></div></section>
@@ -153,6 +155,7 @@ const tracks={
  musePool:{phases:verifiedMusePoolReplay,labels:['A 领取','区域不符','A 达上限','B 做自己的单','共享上限'],poolOnly:true,defaultStep:0},
  trace:{phases:verifiedDeliverableTraceReplay,labels:['查发布卡在哪里','验收原件后','只看独立交付'],traceOnly:true,defaultStep:0},
  langflow:{phases:verifiedLangflowIsolationReplay,labels:['正常预览','部署变动','独立任务交付','新部署复核'],langflowOnly:true,defaultStep:0},
+ 'provider-preflight':{phases:verifiedProviderPreflightReplay,labels:['项目密钥','独立席先交付','路径含写权','只读路径样例'],providerPreflightOnly:true,defaultStep:0},
  region:{phases:verifiedRegionStatusReplay,labels:['默认隐藏','原区待确认','简报先验收','撤回查看权','原结果待验收'],regionOnly:true,defaultStep:0},
  nod:{phases:verifiedNodCorrectionReplay,labels:['原会话待确认','更正待送达','旧确认失效','本轮回答完成','原结果待验'],nodOnly:true,defaultStep:0},
  gumloop:{phases:verifiedGumloopQueueReplay,labels:['原单排队','原单不在队列','会话有原单','两处都看到'],gumloopOnly:true,defaultStep:0},
@@ -177,6 +180,7 @@ function loadTrack(key){
  $('pool-arena').hidden=!track.poolOnly;if(!track.poolOnly)$('pool-rail').replaceChildren();
  $('trace-arena').hidden=!track.traceOnly;if(!track.traceOnly)$('trace-rail').replaceChildren();
  $('langflow-arena').hidden=!track.langflowOnly;if(!track.langflowOnly)$('langflow-rail').replaceChildren();
+ $('provider-preflight-arena').hidden=!track.providerPreflightOnly;if(!track.providerPreflightOnly)$('provider-preflight-rail').replaceChildren();
  $('region-arena').hidden=!track.regionOnly;if(!track.regionOnly)$('region-rail').replaceChildren();
  $('nod-arena').hidden=!track.nodOnly;if(!track.nodOnly)$('nod-rail').replaceChildren();
  $('gumloop-arena').hidden=!track.gumloopOnly;if(!track.gumloopOnly)$('gumloop-rail').replaceChildren();
@@ -484,6 +488,22 @@ function renderLangflow(f,i){
   railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
   railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等主 Agent 验收','lag'));
 }
+const preflightCopy={
+ broad_project:['Relevance AI 项目密钥','拦截：权限太宽','项目密钥覆盖整个项目','申请只读操作，并不会把项目密钥变为只读。原任务保持等待。'],
+ independent_peer_done:['Relevance AI 项目密钥','拦截：权限太宽','不影响另一席交付','权限拦截只影响这次状态读取。另一席的独立简报已经验收。'],
+ new_binding_extra_write:['Windmill 独立对照','拦截：含写入权限','限定路径也不能混用写权限','这里对照另一种测试凭据；没有把 Relevance AI 的原任务改派到 Windmill。'],
+ exact_scope_demo:['Windmill 独立对照','通过：只读范围演练','仍须核对任务归属和授权','独立样例只通过权限前置检查。没有连接供应商、读取原任务或解锁合稿。']
+};
+function renderProviderPreflight(f,i){
+ const [who,label,next,caption]=preflightCopy[f.phase];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=caption;
+ $('provider-preflight-rail').replaceChildren(
+  railTile(who,label,next,f.preflight==='scope_matches_rehearsal_only'?'steady':'lag'),
+  railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席独立处理','steady'),
+  railTile('合稿','仍锁定','原任务只派 '+f.begins+' 次 · 等原任务验收','lag'));
+}
 const regionCopy={
  private:['不可见','未开通状态查看权','原任务继续留在原区，另一席看不到审批问题、原稿或链接。'],
  origin_wait:['等待原区确认','只能在原会话办理','单独授权后，只同步等待状态；原区自己的会话才有确认入口。'],
@@ -586,6 +606,7 @@ function renderPool(f,i){
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.poolOnly){renderPool(f,i);return;}
  if(track.langflowOnly){renderLangflow(f,i);return;}
+ if(track.providerPreflightOnly){renderProviderPreflight(f,i);return;}
  if(track.regionOnly){renderRegion(f,i);return;}
  if(track.nodOnly){renderNod(f,i);return;}
  if(track.gumloopOnly){renderGumloop(f,i);return;}
