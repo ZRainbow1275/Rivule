@@ -28,3 +28,17 @@ QwenPaw v2.3.0.post1 的 [Ollama provider](https://raw.githubusercontent.com/age
 - 公开验收题：[TPS 起航事实](https://www.tps.cl/tps-inicio-servicio-cherry-express-con-12-900-toneladas-de-cerezas)及 [ProChile 深圳活动](https://www.prochile.gob.cl/noticias/detalle-noticia/2026/11/18/dan-inicio-a-nueva-temporada-de-cerezas-en-china-en-chileweek-2026)。验收两句：11 月 14 日瓦尔帕莱索启航，388 箱、8,500 吨；11 月 18 日深圳另有新季启动活动。不推断到港。此题是一个人工验收样本，代码不自动判内容。
 
 运行：`node --test tests/qwenpaw-ollama-wire-fixture.test.mjs tests/model-budget-fixture.test.mjs`。
+
+## 公开试题发送前：输入按渲染后计数，上限按运行时证据
+
+CLI 界面里的一项上限或输入字符数，不能承担这一道验收。新增只读、默认关闭的合成检查 `adapter/qwenpaw-render-preflight-fixture.mjs`，不发调用、不领一次性名额、不采集宿主证据。它对固定公开试题和模拟报告做如下核对：
+
+| 先核 | 有什么不明确就停 |
+| --- | --- |
+| 同一实例、授权代次、Ollama 镜像、模型、模板、分词器、唯一请求摘要 | 版本或授权变了、原样本配到另一份正文 |
+| 模板渲染后的输入词元与用量口径相符，输入和预留输出均能放下 | 字符数、旧模板、局部词元、输出挤占上下文 |
+| 同一固定部署的极小合成长度样本：逐项看到 `max_tokens`、运行时实际应用、词元达到上限、以长度终止并计入推理 | 只看到界面配置、自然提前结束、计量漏掉推理 |
+
+成功也只给主操作者「待验收」，返回值仅一个状态，不返回试题、计数、模型标识或摘要；读取时再次检查计划。真实运行时可能没有可直接采用的报告；要由各自可信宿主另行采集原证据，并验证模型、模板、词元器与账单口径。本实验没有跑实际 QwenPaw/Ollama、没有探测网络、没有启用真实预算和接入。若拿不到可信证据，默认继续停止这一真实步骤。
+
+复跑：`node --test tests/qwenpaw-render-preflight-fixture.test.mjs tests/qwenpaw-ollama-wire-fixture.test.mjs tests/model-budget-fixture.test.mjs`。
