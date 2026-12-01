@@ -1,0 +1,30 @@
+[
+  {
+    "phase": "broad_project",
+    "preflight": "provider_key_broader_than_read",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "independent_peer_done",
+    "preflight": "provider_key_broader_than_read",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "new_binding_extra_write",
+    "preflight": "provider_scope_not_verified",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "exact_scope_demo",
+    "preflight": "scope_matches_rehearsal_only",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]
