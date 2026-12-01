@@ -19,11 +19,11 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  #wiro-rail[data-mode=media]>.sync-tile:last-child{grid-column:1/-1}
 }
  .board:has(:is(#nod-arena,#region-arena):not([hidden])) #steps{grid-template-columns:repeat(5,minmax(0,1fr))}
- .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena,#agno-arena):not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena,#agno-arena,#coze-arena):not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
  @media(max-width:540px){
-  .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena,#agno-arena):not([hidden])) #steps,#windmill-rail,#langflow-rail,#gumloop-rail,#agno-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena,#agno-arena,#coze-arena):not([hidden])) #steps,#windmill-rail,#langflow-rail,#gumloop-rail,#agno-rail,#coze-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
   .board:has(:is(#nod-arena,#region-arena):not([hidden])) #steps,#nod-rail,#region-rail,#provider-preflight-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail,#agno-rail,#nod-rail,#region-rail,#provider-preflight-rail)>.sync-tile:last-child{grid-column:1/-1}
+  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail,#agno-rail,#coze-rail,#nod-rail,#region-rail,#provider-preflight-rail)>.sync-tile:last-child{grid-column:1/-1}
  }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -54,6 +54,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="region">跨区看板：只看状态，原地确认</option>
 <option value="nod">Nod：更正后，旧的确认还算数吗？</option>
 <option value="gumloop">Gumloop：原单出了队列，就算做完了吗？</option>
+<option value="coze">扣子：刷新看板会让任务继续跑吗？</option>
 <option value="agno">Agno：同名账号换了，原回执还算数吗？</option>
 <option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
 <option value="dify">Dify 暂停等人，另一项还能做吗？</option>
@@ -82,6 +83,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="region-arena" hidden><h2>跨区只显示任务状态</h2><div id="region-rail" class="sync-rail" aria-label="跨区席位所见、独立简报与合稿"></div></section>
 <section id="nod-arena" hidden><h2>更正只替换原任务的等待</h2><div id="nod-rail" class="sync-rail" aria-label="原任务、独立简报与合稿"></div></section>
 <section id="gumloop-arena" hidden><h2>排队、进入会话、执行完成，是三件事</h2><div id="gumloop-rail" class="sync-rail" aria-label="原单证据、独立简报与合稿"></div></section>
+<section id="coze-arena" hidden><h2>看板刷新与原端保活分开</h2><div id="coze-rail" class="sync-rail" aria-label="扣子原单、独立任务和合稿"></div></section>
 <section id="agno-arena" hidden><h2>同名账号，不能接管旧查询</h2><div id="agno-rail" class="sync-rail" aria-label="Agno 原任务、独立交付和合稿状态"></div></section>
 <section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
 <section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
@@ -100,6 +102,7 @@ const verifiedNodCorrectionReplay=[{"phase":"native_wait","decision":"owner_appr
 const verifiedProviderPreflightReplay=[{"phase":"broad_project","preflight":"provider_key_broader_than_read","peer":"ready","merge":"blocked","begins":1},{"phase":"independent_peer_done","preflight":"provider_key_broader_than_read","peer":"accepted","merge":"blocked","begins":1},{"phase":"new_binding_extra_write","preflight":"provider_scope_not_verified","peer":"accepted","merge":"blocked","begins":1},{"phase":"exact_scope_demo","preflight":"scope_matches_rehearsal_only","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedRegionStatusReplay=[{"phase":"private","status":"status_not_visible","peer":"ready","merge":"blocked","begins":1},{"phase":"origin_wait","status":"owner_input_at_origin","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_accepted","status":"owner_input_at_origin","peer":"accepted","merge":"blocked","begins":1},{"phase":"revoked","status":"status_not_visible","peer":"accepted","merge":"blocked","begins":1},{"phase":"origin_reported","status":"origin_review_pending","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedAgnoStatusReplay=[{"phase":"original_needs_input","state":"provider_waits_for_input","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_accepted_lookup_pending","state":"lookup_in_progress","peer":"accepted","merge":"blocked","begins":1},{"phase":"retired_account_result_discarded","state":"not_visible","peer":"accepted","merge":"blocked","begins":1},{"phase":"original_done_still_requires_acceptance","state":"provider_done_review_required","peer":"accepted","merge":"blocked","begins":1}];
+const verifiedCozeDeploymentReplay=[{"phase":"refresh_no_remote_probe","state":"blocked_automatic_keepalive","peer":"ready","merge":"blocked","begins":1,"calls":0},{"phase":"one_query_peer_accepted","state":"lookup_grant_already_used","peer":"accepted","merge":"blocked","begins":1,"calls":1},{"phase":"same_address_old_response_discarded","state":"old_deployment_not_verified","peer":"accepted","merge":"blocked","begins":1,"calls":1},{"phase":"cold_reload_deadline_unknown","state":"local_deadline_elapsed_unverified","peer":"accepted","merge":"blocked","begins":1,"calls":1}];
 const verifiedWindmillBoardReplay=[{"phase":"denied","decision":"read_not_authorized","peer":"ready","merge":"blocked","begins":1},{"phase":"missing","decision":"original_job_unavailable","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_ready","decision":"original_job_unavailable","peer":"accepted","merge":"blocked","begins":1},{"phase":"review_only","decision":"awaiting_coordinator_review","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedDifyReplay=[{"phase":"original_received","main":"running","peer":"ready","merge":"blocked"},{"phase":"owner_input","main":"owner_input_required","peer":"ready","merge":"blocked"},{"phase":"peer_accepted","main":"owner_input_required","peer":"accepted","merge":"blocked"},{"phase":"original_reported","main":"reported","peer":"accepted","merge":"blocked"},{"phase":"original_accepted","main":"accepted","peer":"accepted","merge":"ready"}];
 const verifiedWiroMediaReplay=[{"phase":"unavailable","decision":"artifact_unavailable"},{"phase":"replaced","decision":"media_scope_unproven"},{"phase":"restored","decision":"awaiting_coordinator_review"},{"phase":"revoked","decision":"scope_unproven"}];
@@ -618,6 +621,7 @@ const tracks={
  region:{phases:verifiedRegionStatusReplay,labels:['默认隐藏','原区待确认','简报先验收','撤回查看权','原结果待验收'],regionOnly:true,defaultStep:0},
  nod:{phases:verifiedNodCorrectionReplay,labels:['原会话待确认','更正待送达','旧确认失效','本轮回答完成','原结果待验'],nodOnly:true,defaultStep:0},
  gumloop:{phases:verifiedGumloopQueueReplay,labels:['原单排队','原单不在队列','会话有原单','两处都看到'],gumloopOnly:true,defaultStep:0},
+ coze:{phases:verifiedCozeDeploymentReplay,labels:['刷新看板','单次核查','同址换部署','冷重开'],cozeOnly:true,defaultStep:0},
  agno:{phases:verifiedAgnoStatusReplay,labels:['原端待补充','独立任务先验收','同名账号换了','原单完成待验'],agnoOnly:true,defaultStep:0},
  windmill:{phases:verifiedWindmillBoardReplay,labels:['读权限不足','原单暂不可见','另一单已验收','核到原单'],windmillOnly:true,defaultStep:1},
  dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
@@ -644,6 +648,7 @@ function loadTrack(key){
  $('region-arena').hidden=!track.regionOnly;if(!track.regionOnly)$('region-rail').replaceChildren();
  $('nod-arena').hidden=!track.nodOnly;if(!track.nodOnly)$('nod-rail').replaceChildren();
  $('gumloop-arena').hidden=!track.gumloopOnly;if(!track.gumloopOnly)$('gumloop-rail').replaceChildren();
+ $('coze-arena').hidden=!track.cozeOnly;if(!track.cozeOnly)$('coze-rail').replaceChildren();
  $('agno-arena').hidden=!track.agnoOnly;if(!track.agnoOnly)$('agno-rail').replaceChildren();
  $('windmill-arena').hidden=!track.windmillOnly;if(!track.windmillOnly)$('windmill-rail').replaceChildren();
  $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
@@ -1015,6 +1020,22 @@ function renderGumloop(f,i){
   railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
   railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等实际结果','lag'));
 }
+const cozeCopy={
+ refresh_no_remote_probe:['仅显示已有回执','不轮询原端','状态查询可能延长原端沙箱运行。普通刷新只用看板已有的回执。'],
+ one_query_peer_accepted:['查原单中','已有一次授权','本场模拟经单独授权查一次。另一席已交付，重复点击不会再查。'],
+ same_address_old_response_discarded:['旧回包已弃用','同一地址换了部署','查询途中出现新部署。旧部署的迟到结果不写入看板，也不重派。'],
+ cold_reload_deadline_unknown:['已到截止 · 状态待核','沿用原回执','重新打开后不再消费用过的授权。已过本地截止，原端是否结束仍待核实。']
+};
+function renderCoze(f,i){
+ const [label,next,caption]=cozeCopy[f.phase];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=caption;
+ $('coze-rail').replaceChildren(
+  railTile('扣子原单',label,next+' · 模拟查询 '+f.calls+' 次','lag'),
+  railTile('独立任务',f.peer==='accepted'?'已验收':'可以开始','另一席照常处理','steady'),
+  railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等原件验收','lag'));
+}
 const agnoCopy={
  original_needs_input:['原端待补充','由原任务入口处理','原任务正在等输入。这里只读状态，不替原账号补交。'],
  peer_accepted_lookup_pending:['查原单中','只等当前查询','另一席已经交付。查原单正在进行，合稿仍等原单。'],
@@ -1087,6 +1108,7 @@ function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.
  if(track.regionOnly){renderRegion(f,i);return;}
  if(track.nodOnly){renderNod(f,i);return;}
  if(track.gumloopOnly){renderGumloop(f,i);return;}
+ if(track.cozeOnly){renderCoze(f,i);return;}
  if(track.agnoOnly){renderAgno(f,i);return;}
  if(track.windmillOnly){renderWindmill(f,i);return;}
  if(track.traceOnly){renderDeliverableTrace(f,i);return;}

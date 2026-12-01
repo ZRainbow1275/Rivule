@@ -1,0 +1,34 @@
+[
+  {
+    "phase": "refresh_no_remote_probe",
+    "state": "blocked_automatic_keepalive",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1,
+    "calls": 0
+  },
+  {
+    "phase": "one_query_peer_accepted",
+    "state": "lookup_grant_already_used",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1,
+    "calls": 1
+  },
+  {
+    "phase": "same_address_old_response_discarded",
+    "state": "old_deployment_not_verified",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1,
+    "calls": 1
+  },
+  {
+    "phase": "cold_reload_deadline_unknown",
+    "state": "local_deadline_elapsed_unverified",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1,
+    "calls": 1
+  }
+]
