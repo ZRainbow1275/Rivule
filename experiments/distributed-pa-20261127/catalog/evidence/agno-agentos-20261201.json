@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-01",
+  "records": [
+    {
+      "id": "agno-agentos-a2a-status",
+      "name": "Agno AgentOS A2A 原单查询（自托管）",
+      "product_kind": "self_hosted",
+      "route": "connector_read",
+      "verified_contract_zh": "v3.2 起使用 A2A 1.0，GetTask 查固定原任务；Rivule 核对原上下文，仅展示状态。供应商完成仍等主 Agent 复验。",
+      "activation_gate_zh": "离线合成案例通过，不代表已绑定实例。实际须确认独立服务身份、组件只读权限、原任务归属、授权撤回和原端返回最少字段。不用默认通用密钥、不自动继续或重派。",
+      "market_or_residency": "自托管部署、模型出站、日志留存和业务数据地域分别核验；本合成插槽不跨区。",
+      "documented_market": "开发者自托管任务观察，区别于 Agno 的前端、管理后台或完整派工。",
+      "sources": [
+        "https://github.com/agno-agi/agno/releases/tag/v3.2.0",
+        "https://github.com/agno-agi/agno/releases/tag/v3.2.1",
+        "https://docs.agno.com/agent-os/interfaces/a2a/introduction",
+        "https://docs.agno.com/reference-api/schema/service-accounts/create-service-account",
+        "https://a2a-protocol.org/v1.0.1/specification/#313-get-task"
+      ]
+    }
+  ]
+}
