@@ -1,5 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {makeSqlJournal} from '../storage/sql-journal.mjs';
 import { makeNodTaskSessionFixture } from '../adapter/nod-task-session-fixture.mjs';
 
 const pin={owner:'owner-1',task:'riv-1',instance:'local-1',grantEpoch:'g-1',attempt:'try-1',localTask:'nt-1',session:'ns-1',active:true};
@@ -52,4 +58,59 @@ test('wrong owner is not read, malformed or failed evidence fails closed',()=>{
  assert.deepEqual(run({}, {readLedger:()=>{throw Error('secret path')}}),state('local_ledger_unavailable'));
  assert.deepEqual(run({waiting:null,lastTurn:asked.lastTurn}),state('wait_not_proven'));
  assert.deepEqual(run({extra:'content-is-not-a-contract-field'}),state('original_task_unproven'));
+});
+test('Nod correction-to-result replay: one native wait, no advance without accepted original',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'rivule-nod-')),file=join(dir,'coord.sqlite');
+ const open=()=>{
+  const db=new DatabaseSync(file);
+  const j=makeSqlJournal({
+   sql:{exec(q,...a){return q.startsWith('SELECT')?db.prepare(q).all(...a):a.length?db.prepare(q).run(...a):db.exec(q);}},
+   transactionSync(fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}
+  });j.prepare();return {db,...j};
+ };
+ let left=open();const right=open();t.after(()=>{left.db.close();right.db.close();rmSync(dir,{recursive:true,force:true});});
+ const scope='synthetic-nod',original=pin.task,peer='brief-independent',merge='memo-merge';
+ const owner={scope,role:'coordinator',subject:pin.owner};
+ const na={scope,role:'worker',subject:'nod-seat'},pa={scope,role:'worker',subject:'brief-seat'};
+ const h=x=>createHash('sha256').update(x).digest('hex');
+ const write=(j,v,auth,task,type,fields={},profile)=>{
+  const tx=j.append({auth,at:30+v,expectedVersion:v,command:{id:'evt-'+(v+1),task,type,...fields},profile});
+  assert.equal(tx.committed,true,JSON.stringify(tx));
+ };
+ [[original,[]],[peer,[]],[merge,[original,peer]]].forEach(([task,requires],v)=>
+  write(left,v,owner,task,'add',{capability:'verify',inputDigest:h(task),requires,allowedRegions:['us']}));
+ const start=(j,v,auth,task,receipt)=>{
+  const profile={worker:auth.subject,provider:'local-offline-fixture',lane:auth.subject,ready:true,authorized:true,capabilities:['verify'],dataRegions:['us']};
+  write(j,v,auth,task,'claim',{worker:auth.subject,leaseMs:500},profile);
+  write(j,v+1,auth,task,'begin',{fence:1},profile);
+  write(j,v+2,auth,task,'acknowledged',{fence:1,receipt});
+ };
+ start(left,3,na,original,'native-synthetic-receipt');
+ const read=()=>[left.db.prepare('SELECT * FROM lab_coord_event ORDER BY v').all(),left.outboxAfter(scope)];
+ const frames=[];
+ const take=(phase,input,expected,peerState)=>{
+  const before=read();
+  const out=run(input);
+  assert.deepEqual(out,state(expected));
+  assert.deepEqual(read(),before);
+  const p=Object.fromEntries(left.projectAll(scope).cards.map(c=>[c.task,c]));
+  assert.equal(p[original].state,'running');assert.equal(p[peer].state,peerState);assert.equal(p[merge].state,'blocked');
+  const begins=left.outboxAfter(scope).filter(x=>x.task===original&&x.phase==='begin').length;
+  assert.equal(begins,1);
+  frames.push({phase,decision:out.state,peer:p[peer].state,merge:p[merge].state,begins});
+ };
+ take('native_wait',asked,'owner_approval_in_native_session','ready');
+ take('revision_queued',{...asked,ownerRevision:3},'owner_update_queued','ready');
+ start(right,6,pa,peer,'isolated-brief');
+ write(right,9,pa,peer,'reported',{fence:1,receipt:'isolated-brief',artifact:h(peer)});
+ write(right,10,owner,peer,'accept',{fence:1,artifact:h(peer)});
+ const before=read();left.db.close();left=open();assert.deepEqual(read(),before);
+ take('old_wait_retired',{...asked,ownerRevision:3,deliveredRevision:3},'superseded_wait','accepted');
+ const recent={ownerRevision:3,deliveredRevision:3,lastTurn:{id:'turn-3',session:pin.session,phase:'succeeded'}};
+ take('turn_only',recent,'turn_succeeded_task_still_open','accepted');
+ take('result_read',{...recent,status:'done',result:{digest:h(original),ownerRevision:3,turn:'turn-3'}},
+  'original_result_pending_rivule_review','accepted');
+ const data=JSON.stringify(frames);
+ for(const val of [pin.owner,pin.task,pin.session,pin.localTask,pin.attempt,'turn-3',h(original),'isolated-brief'])assert(!data.includes(val));
+ if(process.env.RIVULE_NOD_BOARD_REPLAY==='1')console.log('RIVULE_NOD_BOARD_REPLAY:'+data);
 });

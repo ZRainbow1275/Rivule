@@ -18,10 +18,12 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
  .board:has(#wiro-rail[data-mode=media]) #steps,#wiro-rail[data-mode=media]{grid-template-columns:repeat(2,minmax(0,1fr))}
  #wiro-rail[data-mode=media]>.sync-tile:last-child{grid-column:1/-1}
 }
+ .board:has(#nod-arena:not([hidden])) #steps{grid-template-columns:repeat(5,minmax(0,1fr))}
  .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena):not([hidden])) #steps{grid-template-columns:repeat(4,minmax(0,1fr))}
  @media(max-width:540px){
   .board:has(:is(#windmill-arena,#langflow-arena,#gumloop-arena):not([hidden])) #steps,#windmill-rail,#langflow-rail,#gumloop-rail,#trace-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail)>.sync-tile:last-child{grid-column:1/-1}
+  .board:has(#nod-arena:not([hidden])) #steps,#nod-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #trace-rail>.sync-tile:first-child,:is(#windmill-rail,#langflow-rail,#gumloop-rail,#nod-rail)>.sync-tile:last-child{grid-column:1/-1}
  }
 </style>
 <main><header><p class="kicker">RIVULE / COORDINATION LAB</p><h1>一项任务，<span>各路并行。</span></h1><p>用同一份任务记录，回放地区隔离、掉线查回执、撤权和主 Agent 验收。</p></header>
@@ -48,6 +50,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="musePool">Muse 双席位：额度和地区怎么分？</option>
 <option value="trace">目标卡住了，哪一步可以先做？</option>
 <option value="langflow">Langflow：读到一半，部署换了</option>
+<option value="nod">Nod：更正后，旧的确认还算数吗？</option>
 <option value="gumloop">Gumloop：原单出了队列，就算做完了吗？</option>
 <option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
 <option value="dify">Dify 暂停等人，另一项还能做吗？</option>
@@ -72,6 +75,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="pool-arena" hidden><h2>两席分工 · 共用总上限</h2><div id="pool-rail" class="sync-rail" aria-label="Muse 地域与名额演练"></div></section>
 <section id="trace-arena" hidden><h2>当前目标的前置任务</h2><div id="trace-rail" class="sync-rail" aria-label="当前目标和可处理的任务"></div></section>
 <section id="langflow-arena" hidden><h2>新部署的核验记录，不能替旧单作证</h2><div id="langflow-rail" class="sync-rail" aria-label="部署证据、独立任务与合稿"></div></section>
+<section id="nod-arena" hidden><h2>更正只替换原任务的等待</h2><div id="nod-rail" class="sync-rail" aria-label="原任务、独立简报与合稿"></div></section>
 <section id="gumloop-arena" hidden><h2>排队、进入会话、执行完成，是三件事</h2><div id="gumloop-rail" class="sync-rail" aria-label="原单证据、独立简报与合稿"></div></section>
 <section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
 <section id="dify-arena" hidden><h2>同一原单 · 暂停与交稿</h2><div id="dify-rail" class="sync-rail" aria-label="Dify 原单、独立席位与合稿"></div></section>
@@ -86,6 +90,7 @@ const verifiedMusePoolReplay=[{"phase":"first_seat","slots":1,"other":"ready"},{
 const verifiedDeliverableTraceReplay=[{"target":{"task":"publish","state":"blocked"},"frontier":[{"task":"source","next":"verify_artifact"},{"task":"unknown","next":"reconcile_delivery"}],"waiting":["digest","merge","publish"]},{"target":{"task":"publish","state":"blocked"},"frontier":[{"task":"digest","next":"ready_for_planning"},{"task":"unknown","next":"reconcile_delivery"}],"waiting":["merge","publish"]},{"target":{"task":"alternate","state":"blocked"},"frontier":[{"task":"digest","next":"ready_for_planning"}],"waiting":["alternate"]}];
 const verifiedLangflowIsolationReplay=[{"phase":"preview","decision":"awaiting_coordinator_review","peer":"ready","merge":"blocked","begins":1},{"phase":"discarded","decision":"isolation_preflight_held","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_ready","decision":"isolation_preflight_held","peer":"accepted","merge":"blocked","begins":1},{"phase":"fresh_other","decision":"isolation_preflight_held","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedGumloopQueueReplay=[{"phase":"queued","decision":"original_message_waiting_in_queue","peer":"ready","merge":"blocked","begins":1},{"phase":"missing","decision":"original_message_location_unknown","peer":"ready","merge":"blocked","begins":1},{"phase":"recorded","decision":"original_message_recorded_execution_unproven","peer":"accepted","merge":"blocked","begins":1},{"phase":"overlap","decision":"observations_overlap_recheck_original","peer":"accepted","merge":"blocked","begins":1}];
+const verifiedNodCorrectionReplay=[{"phase":"native_wait","decision":"owner_approval_in_native_session","peer":"ready","merge":"blocked","begins":1},{"phase":"revision_queued","decision":"owner_update_queued","peer":"ready","merge":"blocked","begins":1},{"phase":"old_wait_retired","decision":"superseded_wait","peer":"accepted","merge":"blocked","begins":1},{"phase":"turn_only","decision":"turn_succeeded_task_still_open","peer":"accepted","merge":"blocked","begins":1},{"phase":"result_read","decision":"original_result_pending_rivule_review","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedWindmillBoardReplay=[{"phase":"denied","decision":"read_not_authorized","peer":"ready","merge":"blocked","begins":1},{"phase":"missing","decision":"original_job_unavailable","peer":"ready","merge":"blocked","begins":1},{"phase":"peer_ready","decision":"original_job_unavailable","peer":"accepted","merge":"blocked","begins":1},{"phase":"review_only","decision":"awaiting_coordinator_review","peer":"accepted","merge":"blocked","begins":1}];
 const verifiedDifyReplay=[{"phase":"original_received","main":"running","peer":"ready","merge":"blocked"},{"phase":"owner_input","main":"owner_input_required","peer":"ready","merge":"blocked"},{"phase":"peer_accepted","main":"owner_input_required","peer":"accepted","merge":"blocked"},{"phase":"original_reported","main":"reported","peer":"accepted","merge":"blocked"},{"phase":"original_accepted","main":"accepted","peer":"accepted","merge":"ready"}];
 const verifiedWiroMediaReplay=[{"phase":"unavailable","decision":"artifact_unavailable"},{"phase":"replaced","decision":"media_scope_unproven"},{"phase":"restored","decision":"awaiting_coordinator_review"},{"phase":"revoked","decision":"scope_unproven"}];
@@ -600,6 +605,7 @@ const tracks={
  musePool:{phases:verifiedMusePoolReplay,labels:['A 领取','区域不符','A 达上限','B 做自己的单','共享上限'],poolOnly:true,defaultStep:0},
  trace:{phases:verifiedDeliverableTraceReplay,labels:['查发布卡在哪里','验收原件后','只看独立交付'],traceOnly:true,defaultStep:0},
  langflow:{phases:verifiedLangflowIsolationReplay,labels:['正常预览','部署变动','独立任务交付','新部署复核'],langflowOnly:true,defaultStep:0},
+ nod:{phases:verifiedNodCorrectionReplay,labels:['原会话待确认','更正待送达','旧确认失效','本轮回答完成','原结果待验'],nodOnly:true,defaultStep:0},
  gumloop:{phases:verifiedGumloopQueueReplay,labels:['原单排队','原单不在队列','会话有原单','两处都看到'],gumloopOnly:true,defaultStep:0},
  windmill:{phases:verifiedWindmillBoardReplay,labels:['读权限不足','原单暂不可见','另一单已验收','核到原单'],windmillOnly:true,defaultStep:1},
  dify:{phases:verifiedDifyReplay,labels:['原单已接收','等人工','另一单已验收','原单交稿','合稿放行'],difyOnly:true,defaultStep:1},
@@ -622,6 +628,7 @@ function loadTrack(key){
  $('pool-arena').hidden=!track.poolOnly;if(!track.poolOnly)$('pool-rail').replaceChildren();
  $('trace-arena').hidden=!track.traceOnly;if(!track.traceOnly)$('trace-rail').replaceChildren();
  $('langflow-arena').hidden=!track.langflowOnly;if(!track.langflowOnly)$('langflow-rail').replaceChildren();
+ $('nod-arena').hidden=!track.nodOnly;if(!track.nodOnly)$('nod-rail').replaceChildren();
  $('gumloop-arena').hidden=!track.gumloopOnly;if(!track.gumloopOnly)$('gumloop-rail').replaceChildren();
  $('windmill-arena').hidden=!track.windmillOnly;if(!track.windmillOnly)$('windmill-rail').replaceChildren();
  $('dify-arena').hidden=!track.difyOnly;if(!track.difyOnly)$('dify-rail').replaceChildren();
@@ -927,6 +934,23 @@ function renderLangflow(f,i){
   railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
   railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等主 Agent 验收','lag'));
 }
+const nodCopy={
+ native_wait:['原会话待确认','只在 Nod 原会话处理','这次确认属于 Nod 的原任务。Rivule 只显示状态，不代点也不重派。'],
+ revision_queued:['更正待送达','旧确认暂不可用','主 Agent 提交了更正。更正还没到原会话，先别沿用上一轮的确认。'],
+ old_wait_retired:['旧确认已失效','继续查同一任务','更正已经到原会话。旧确认只在这笔任务失效，另一席的简报已验收。'],
+ turn_only:['本轮有回复','原任务仍在进行','这一轮已经回答，但原任务还未完成。合稿继续等原任务的结果。'],
+ result_read:['原结果待验收','由主 Agent 验收','原任务返回了与最新更正相符的结果。主 Agent 验收后才可合稿。']
+};
+function renderNod(f,i){
+ const [label,next,caption]=nodCopy[f.phase];
+ $('lanes').hidden=true;$('access-lock').hidden=true;
+ $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
+ $('caption').textContent=caption;
+ $('nod-rail').replaceChildren(
+  railTile('Nod 原任务',label,next,f.phase==='result_read'?'steady':'lag'),
+  railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
+  railTile('合稿','仍锁定','原任务只派 '+f.begins+' 次 · 等主 Agent 验收','lag'));
+}
 const gumloopCopy={
  queued:['原单已排队','保留第一次收存回执','找到了同一个消息编号。排队表示已收存，先等原单。'],
  missing:['原单去向未明','只读核对原会话','重开后，队列里只有一条文字相同、编号不同的消息。保留原单，不补发。'],
@@ -995,6 +1019,7 @@ function renderPool(f,i){
 function render(i){const f=track.phases[i];syncRail(f.sync);skillRail(f.skill,f.postRun);accessRail(f.access);settledRail(f.settled,f.cards);dispatchRail(f.dispatch);reviewedRail(f.reviewed);egressRail(f.egress);closureRail(f.closure);receiptRail(f);buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
  if(track.poolOnly){renderPool(f,i);return;}
  if(track.langflowOnly){renderLangflow(f,i);return;}
+ if(track.nodOnly){renderNod(f,i);return;}
  if(track.gumloopOnly){renderGumloop(f,i);return;}
  if(track.windmillOnly){renderWindmill(f,i);return;}
  if(track.traceOnly){renderDeliverableTrace(f,i);return;}

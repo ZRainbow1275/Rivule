@@ -1,0 +1,37 @@
+[
+  {
+    "phase": "native_wait",
+    "decision": "owner_approval_in_native_session",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "revision_queued",
+    "decision": "owner_update_queued",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "old_wait_retired",
+    "decision": "superseded_wait",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "turn_only",
+    "decision": "turn_succeeded_task_still_open",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "result_read",
+    "decision": "original_result_pending_rivule_review",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]
