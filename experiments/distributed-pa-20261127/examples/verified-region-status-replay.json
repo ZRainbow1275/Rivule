@@ -1,0 +1,37 @@
+[
+  {
+    "phase": "private",
+    "status": "status_not_visible",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "origin_wait",
+    "status": "owner_input_at_origin",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "peer_accepted",
+    "status": "owner_input_at_origin",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "revoked",
+    "status": "status_not_visible",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "origin_reported",
+    "status": "origin_review_pending",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]

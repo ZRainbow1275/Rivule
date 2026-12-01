@@ -126,6 +126,16 @@ if(nod.length!==5||nod.some((f,i)=>!qKeys(f,'begins,decision,merge,peer,phase')|
  f.begins!==1||f.merge!=='blocked'||!nodCases[i].every((v,j)=>v===[f.phase,f.decision,f.peer][j])))
  throw Error('Nod replay must preserve native-session wait and coordinator acceptance boundaries');
 const nodCode='const verifiedNodCorrectionReplay='+JSON.stringify(nod)+';\n';
+const regionMirror=JSON.parse(get('./verified-region-status-replay.json'));
+const regionCases=[
+ ['private','status_not_visible','ready'],['origin_wait','owner_input_at_origin','ready'],
+ ['peer_accepted','owner_input_at_origin','accepted'],['revoked','status_not_visible','accepted'],
+ ['origin_reported','origin_review_pending','accepted']
+];
+if(regionMirror.length!==5||regionMirror.some((f,i)=>!qKeys(f,'begins,merge,peer,phase,status')||
+ f.begins!==1||f.merge!=='blocked'||!regionCases[i].every((v,j)=>v===[f.phase,f.status,f.peer][j])))
+ throw Error('Regional mirror exports only enum states with the original review boundary');
+const regionCode='const verifiedRegionStatusReplay='+JSON.stringify(regionMirror)+';\n';
 const windmill=JSON.parse(get('./verified-windmill-board-replay.json'));
 const windmillCases=[
  ['denied','read_not_authorized','ready'],['missing','original_job_unavailable','ready'],
@@ -144,7 +154,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+regionCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

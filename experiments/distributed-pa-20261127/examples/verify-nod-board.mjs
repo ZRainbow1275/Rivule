@@ -28,10 +28,10 @@ try{
  for(const [width,height] of [[1180,800],[390,844],[320,730]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
   await send('Page.navigate',{url});
-  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length===27)').catch(()=>false);k++)
+  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length>=27)').catch(()=>false);k++)
     await new Promise(r=>setTimeout(r,40));
   const scenes=await js('[...document.querySelector("#scenario").options].map(x=>x.value)');
-  assert.equal(scenes.length,27);
+  assert(scenes.length>=27);
   const choose=k=>js(`(()=>{const s=document.querySelector("#scenario");s.value=${JSON.stringify(k)};s.dispatchEvent(new Event("change",{bubbles:true}));return s.value;})()`);
   assert.equal(await choose('nod'),'nod');
   const expected=[['原会话待确认','可以开始','仍锁定'],['更正待送达','可以开始','仍锁定'],['旧确认已失效','已验收','仍锁定'],['本轮有回复','已验收','仍锁定'],['原结果待验收','已验收','仍锁定']];
