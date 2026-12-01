@@ -169,6 +169,17 @@ if(coze.length!==4||coze.some((f,i)=>!qKeys(f,'begins,calls,merge,peer,phase,sta
  f.begins!==1||f.merge!=='blocked'||!cozeCases[i].every((v,j)=>v===[f.phase,f.state,f.peer,f.calls][j])))
  throw Error('Coze lifecycle projection must not operate the provider or retry any one-use lookup');
 const cozeCode='const verifiedCozeDeploymentReplay='+JSON.stringify(coze)+';\n';
+const conflict=JSON.parse(get('./verified-cross-seat-claims-replay.json'));
+const conflictCases=[
+ ['contradictory_hold','blocked','ready','ready'],
+ ['contradictory_hold','blocked','ready','accepted'],
+ ['stale_adjudication_discarded','blocked','ready','accepted'],
+ ['adjudication_accepted','ready','accepted','accepted']
+];
+if(conflict.length!==4||conflict.some((f,i)=>!qKeys(f,'decision,independent,merge,originalRuns,review')||
+ f.originalRuns!==2||!conflictCases[i].every((v,j)=>v===[f.decision,f.merge,f.review,f.independent][j])))
+ throw Error('Cross-seat replay must only unlock after independent adjudication');
+const conflictCode='const verifiedCrossSeatClaimsReplay='+JSON.stringify(conflict)+';\n';
 const windmill=JSON.parse(get('./verified-windmill-board-replay.json'));
 const windmillCases=[
  ['denied','read_not_authorized','ready'],['missing','original_job_unavailable','ready'],
@@ -187,7 +198,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+preflightCode+regionCode+agnoCode+cozeCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+preflightCode+regionCode+agnoCode+cozeCode+conflictCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+
