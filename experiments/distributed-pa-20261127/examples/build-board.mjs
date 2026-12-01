@@ -147,6 +147,17 @@ if(regionMirror.length!==5||regionMirror.some((f,i)=>!qKeys(f,'begins,merge,peer
  f.begins!==1||f.merge!=='blocked'||!regionCases[i].every((v,j)=>v===[f.phase,f.status,f.peer][j])))
  throw Error('Regional mirror exports only enum states with the original review boundary');
 const regionCode='const verifiedRegionStatusReplay='+JSON.stringify(regionMirror)+';\n';
+const agno=JSON.parse(get('./verified-agno-status-replay.json'));
+const agnoCases=[
+ ['original_needs_input','provider_waits_for_input','ready'],
+ ['peer_accepted_lookup_pending','lookup_in_progress','accepted'],
+ ['retired_account_result_discarded','not_visible','accepted'],
+ ['original_done_still_requires_acceptance','provider_done_review_required','accepted']
+];
+if(agno.length!==4||agno.some((f,i)=>!qKeys(f,'begins,merge,peer,phase,state')||
+ f.begins!==1||f.merge!=='blocked'||!agnoCases[i].every((v,j)=>v===[f.phase,f.state,f.peer][j])))
+ throw Error('Agno status must be enum-only, read-only and bound to one original dispatch');
+const agnoCode='const verifiedAgnoStatusReplay='+JSON.stringify(agno)+';\n';
 const windmill=JSON.parse(get('./verified-windmill-board-replay.json'));
 const windmillCases=[
  ['denied','read_not_authorized','ready'],['missing','original_job_unavailable','ready'],
@@ -165,7 +176,7 @@ if(pool.length!==5||pool.some((f,i)=>!qKeys(f,'other,phase,slots')||
  !poolCases[i].every((v,j)=>v===[f.phase,f.slots,f.other][j])))
  throw Error('Muse replay must match the committed assignment capacity receipts');
 const poolCode='const verifiedMusePoolReplay='+JSON.stringify(pool)+';\n';
-const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+preflightCode+regionCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
+const code=replayCode('verifiedMcpFenceReplay','mcp-review-fence','skill-rehearsal',4)+poolCode+traceCode+langflowCode+gumloopCode+nodCode+preflightCode+regionCode+agnoCode+windmillCode+difyCode+mediaCode+zeroCode+waitCode+qCode+wiroCode+replayCode('verifiedMcpPostRunReplay','mcp-postrun','skill-rehearsal',5)+replayCode('verifiedQwenReplay','qwenpaw','lab-room',6)+
  replayCode('verifiedViktorReplay','viktor','rivule-lab-us',4)+
  replayCode('verifiedCoordinatorReplay','coordinator','authority',5)+
  replayCode('verifiedReviewedReplay','reviewed','review-sandbox',5)+

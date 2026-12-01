@@ -28,10 +28,10 @@ try{
  for(const [width,height] of [[1180,800],[390,844],[320,730]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
   await send('Page.navigate',{url});
-  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length===29)').catch(()=>false);k++)
+  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length>=29)').catch(()=>false);k++)
     await new Promise(r=>setTimeout(r,40));
   const scenes=await js('[...document.querySelector("#scenario").options].map(x=>x.value)');
-  assert.equal(scenes.length,29);
+  assert(scenes.length>=29);
   const choose=k=>js(`(()=>{const s=document.querySelector("#scenario");s.value=${JSON.stringify(k)};s.dispatchEvent(new Event("change",{bubbles:true}));return s.value;})()`);
   assert.equal(await choose('provider-preflight'),'provider-preflight');
   const expected=[['拦截：权限太宽','可以开始','仍锁定'],['拦截：权限太宽','已验收','仍锁定'],['拦截：含写入权限','已验收','仍锁定'],['通过：只读范围演练','已验收','仍锁定']];

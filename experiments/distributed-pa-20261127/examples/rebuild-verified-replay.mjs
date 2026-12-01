@@ -11,6 +11,7 @@ for(const [file,pattern,marker,target,count] of [
  ['region-status-mirror','region mirror replay','RIVULE_REGION_REPLAY','region-status',5],
  ['nod-task-session-fixture','Nod correction-to-result replay','RIVULE_NOD_BOARD_REPLAY','nod-correction',5],
  ['langflow-isolated-readback','Langflow deployment changed replay','RIVULE_LANGFLOW_BOARD_REPLAY','langflow-isolation',4],
+ ['agno-a2a-checkpoint-receipt','same-name Agno account replacement','RIVULE_AGNO_STATUS_REPLAY','agno-status',4],
  ['windmill-board-fixture','Windmill read visibility replay','RIVULE_WINDMILL_BOARD_REPLAY','windmill-board',4],
  ['dify-board-fixture','original Dify pause','RIVULE_DIFY_REPLAY','dify',5],
  ['qwenpaw-board-fixture','QwenPaw loses response','RIVULE_BOARD_REPLAY','qwenpaw',6],

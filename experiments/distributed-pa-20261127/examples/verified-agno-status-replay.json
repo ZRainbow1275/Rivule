@@ -1,0 +1,30 @@
+[
+  {
+    "phase": "original_needs_input",
+    "state": "provider_waits_for_input",
+    "peer": "ready",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "peer_accepted_lookup_pending",
+    "state": "lookup_in_progress",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "retired_account_result_discarded",
+    "state": "not_visible",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  },
+  {
+    "phase": "original_done_still_requires_acceptance",
+    "state": "provider_done_review_required",
+    "peer": "accepted",
+    "merge": "blocked",
+    "begins": 1
+  }
+]
