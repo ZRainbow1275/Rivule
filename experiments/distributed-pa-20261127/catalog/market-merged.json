@@ -585,6 +585,31 @@
     ]
   },
   {
+    "id": "cn-coze-ai-deployment-task",
+    "name": "扣子 AI 编程部署（异步任务与保活）",
+    "type": "platform",
+    "market": "cn",
+    "reviewed": "2026-12-02",
+    "routes": [
+      {
+        "mode": "observe",
+        "stage": "unverified",
+        "effect": "manual-copy",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://docs.coze.cn/dev_how_to_guides_qeesmmos",
+      "https://www.coze.cn/open/docs/developer_guides/coze_api_overview"
+    ],
+    "limits": [
+      "部署 API 通过原任务编号查状态；官方提示轮询可用于保活，运行语义不同于已发布 Bot 的 Chat v3。",
+      "观察项，不加入自动读取或派工。离线合成验证原部署代次和一次性查原单授权；真实绑定仍需单独核对专用部署、权限、保活及账单。",
+      "中国站文档，业务部署区、下游模型和留存单独核查。",
+      "扣子 AI 编程的已部署项目，不是扣子空间或消费者账号。"
+    ]
+  },
+  {
     "id": "coze-cn",
     "name": "扣子 CN",
     "type": "platform",

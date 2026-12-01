@@ -6,7 +6,7 @@ const doc={createElement:node,getElementById:x=>els[x],createDocumentFragment:()
 const html=fs.readFileSync(process.argv[2]??'catalog/Rivule-PA-接入清单.html','utf8'),code=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const context={document:doc};vm.runInNewContext(code,context);
 const count=()=>els.cards.children.filter(n=>n.tag==='article').length;
-const all=count();A.equal(all,180);A.equal(els.stats.children.length,3);
+const all=count();A.equal(all,181);A.equal(els.stats.children.length,3);
 els.mode.value='push';els.mode.on();A(count()>0&&count()<all);
 els.mode.value='';els.market.value='';els.search.value='Dify 已发布';els.search.on();A.equal(count(),1);A.match(els.cards.children[0].children[0].textContent, /Dify/);els.search.value='';els.search.on();
 els.search.value='Windmill 固定版';els.search.on();A.equal(count(),1);A.match(els.cards.children[0].children[0].textContent,/Windmill/);els.search.value='';els.search.on();
@@ -15,6 +15,10 @@ els.market.value='';els.search.value='Langflow Workflow';els.search.on();A.equal
 els.market.value='';els.search.value='Agno AgentOS';els.mode.value='read';els.search.on();A.equal(count(),1);
 A(els.cards.children[0].children.some(n=>n.tag==='span'&&n.textContent.includes('查阅状态')));
 els.mode.value='push';els.mode.on();A.equal(count(),0);els.mode.value='';
+els.market.value='cn';els.search.value='扣子 AI 编程部署';els.mode.value='observe';els.search.on();A.equal(count(),1);
+A(els.cards.children[0].children.find(n=>n.tag==='ul').children.some(n=>n.textContent.includes('保活')));
+for (const mode of ['read','push','pull']) {els.mode.value=mode;els.mode.on();A.equal(count(),0);}
+els.mode.value='';
 els.market.value='';els.search.value='Glean';els.search.on();A.equal(count(),1);A(els.cards.children[0].children[0].textContent.includes('Glean'));
 els.search.value="Wiro";els.search.on();A.equal(count(),1);
 const wiro=els.cards.children[0];A(wiro.children[0].textContent.includes("Wiro"));

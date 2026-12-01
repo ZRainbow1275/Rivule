@@ -8,7 +8,7 @@
 
 - `evidence/domestic.json` 与 `evidence/international.json` 保留核验来源、具体能力、入口条件及尚未证明的能力。合并表去重的是同一入口；同品牌但授权或执行方向不同的入口保留为独立行。品牌数、产品入口数和离线验证数是三个指标。
 - 加一条记录，先证明“谁发起→什么凭据→拿到什么回执”，再注明部署和费用。数据接入、设备扩展、文本回复、触发脚本和完整任务派工不混称。
-- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json both:catalog/evidence/langflow-selfhost-20261130.json both:catalog/evidence/agno-agentos-20261201.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
+- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json both:catalog/evidence/langflow-selfhost-20261130.json both:catalog/evidence/agno-agentos-20261201.json cn:catalog/evidence/coze-ai-deployment-20261202.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
 - 实验测试：`node --test tests/*.test.mjs adapter/*.test.mjs`。此清单内无 provider token 或生产绑定，不向第三方发送请求。OpenAssistant REST 与 MCP 是两个出口；官方 CLI 派工也只表示路线存在，须独立评估执行器和原会话回执。
 
 11 月 28 日补录 3 个不同入口：inference shell 国际托管运行时（REST 和 A2A 两种协议归同条）、Poppy 企业互通规范、TaskBullet 人工交接。三条均非真实接入；Poppy 不扩大个人 Muse 直推能力。
@@ -24,3 +24,5 @@
 11 月 30 日复核原有 Gumloop 条目，不重计入口。排队 POST 的 202 证实平台收存；队列只显示等待记录。只读同会话对账时，原回执 ID 必须原样相等；队列空或另一条同内容不证明原单未发，进入会话也不证明特定 Agent 版本完成处理。详见 [队列契约](../docs/GUMLOOP-QUEUE-READBACK.zh.md)。
 
 12 月 1 日补录 Agno AgentOS 自托管 A2A 原单查询，计入「只读」而非派工。版本升级后不沿用旧路径；按原任务、上下文与授权代次丢弃过期状态。合成隔离夹具已测，未绑定真实运行实例。详见 [原单状态契约](../docs/AGNO-A2A-STATUS.zh.md)。
+
+12 月 2 日补录扣子 AI 编程独立部署入口。查询可用于保活，按「观察」列出，不纳入看板被动轮询及通用只读路线。重部署后同地址不认作原部署。[部署保活边界](../docs/COZE-DEPLOYMENT-KEEPALIVE.zh.md)。
