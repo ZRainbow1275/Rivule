@@ -1,0 +1,30 @@
+[
+  {
+    "decision": "contradictory_hold",
+    "merge": "blocked",
+    "review": "ready",
+    "independent": "ready",
+    "originalRuns": 2
+  },
+  {
+    "decision": "contradictory_hold",
+    "merge": "blocked",
+    "review": "ready",
+    "independent": "accepted",
+    "originalRuns": 2
+  },
+  {
+    "decision": "stale_adjudication_discarded",
+    "merge": "blocked",
+    "review": "ready",
+    "independent": "accepted",
+    "originalRuns": 2
+  },
+  {
+    "decision": "adjudication_accepted",
+    "merge": "ready",
+    "review": "accepted",
+    "independent": "accepted",
+    "originalRuns": 2
+  }
+]

@@ -2,6 +2,7 @@
 // serialized, all-or-nothing transaction implementation. No credentials, body,
 // notifications or network requests are persisted here.
 import {createHash} from 'node:crypto';
+import {compareAcceptedClaims} from './compare-accepted-claims.mjs';
 import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
 import {classifyWindmillPinnedFlowFixture} from '../adapter/windmill-pinned-flow-fixture.mjs';
 import {classifyDifyWorkflowFixture} from '../adapter/dify-workflow-readback-fixture.mjs';
@@ -9,10 +10,15 @@ import {makeReviewedMockEgress,isRegisteredMockEgress} from './reviewed-mock-egr
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
 import {isMcpSkillSlot,needsMcpSkillCommit,isExpectedMcpSkillWriter} from './mcp-skill-authority.mjs';
 const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(x);
-export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture,windmillFixture,enlistMcpSkillFixture}) {
+export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture,windmillFixture,enlistMcpSkillFixture,claimComparisonFixture}) {
  if(typeof sql?.exec!=='function'||typeof transactionSync!=='function')throw new TypeError('transactional SQL required');
  if(enlistMcpSkillFixture!==undefined&&typeof enlistMcpSkillFixture!=='function')
   throw TypeError('host fixture enlistment must be a function');
+ // Opt-in for this lab only: exact board and adjudication task, resolved by
+ // the same trusted host and serialized transaction; not a generic permit.
+ if(claimComparisonFixture!==undefined&&(!valid(claimComparisonFixture?.scope)||
+    !valid(claimComparisonFixture?.task)||typeof claimComparisonFixture.resolve!=='function'))
+  throw new TypeError('pinned claim comparison fixture required');
  const mcpSkillAuthority=Symbol('offline-mcp-skill-host');
  const resolver=reviewedDispatch?.resolve;
  const resultResolver=reviewedDispatch?.resolveMockResult;
@@ -46,6 +52,12 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
     &&(internalAuthority!==mcpSkillAuthority||!isExpectedMcpSkillWriter(decision)))
    throw new BoardConflict('mcp_skill_host_commit_required');
   const scope=journal.scope;
+  if(claimComparisonFixture?.scope===scope&&claimComparisonFixture.task===command?.task&&command.type==='accept'){
+   const binding=claimComparisonFixture.resolve(journal);
+   const comparison=compareAcceptedClaims(binding);
+   const expected=comparison.proof&&createHash('sha256').update(comparison.proof.digestInput).digest('hex');
+   if(!expected||expected!==command.artifact)throw new BoardConflict('claim_comparison_not_certified');
+  }
   const result=decide(journal,decision);
   if(!result.event)return {...result,committed:false};
   const e=result.event;
