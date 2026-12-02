@@ -28,7 +28,14 @@ const statusEnum=new Map([
   ['not_visible','unavailable'],['provider_rate_limited','unavailable'],['unexpected_execution_details','unavailable'],['scope_not_verified','unavailable'],['not_verified','unavailable']])],
  ['agno',new Map([['provider_done_review_required','done'],['running','running'],
   ['provider_waits_for_input','waiting'],['provider_waits_for_auth','waiting'],['queued','running'],
-  ['provider_failed','failed'],['provider_cancelled','failed'],['provider_rejected','failed'],['not_visible','unavailable'],['not_verified','unavailable']])]
+  ['provider_failed','failed'],['provider_cancelled','failed'],['provider_rejected','failed'],['not_visible','unavailable'],['not_verified','unavailable']])],
+ ['manus-cue',new Map([
+  ['exact_child_stopped_needs_review','cue_quiet'],
+  ['provider_running','running'],['provider_background_work_running','running'],
+  ['provider_waiting_no_action','waiting'],['provider_error_exact_child','failed'],
+  ['provider_background_state_unverified','unavailable'],['main_stopped_attempt_not_closed','unavailable'],
+  ['main_status_only','unavailable'],['original_delivery_unverified','unavailable'],['not_verified','unavailable']
+ ])]
 ]);
 function validBinding(b){
  return b&&[...scopeFields,'attempt','statusResource','statusGrant','artifactLane','artifactGrant'].every(k=>alias(b[k]))
@@ -136,6 +143,15 @@ export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPubl
   const a=live(q);if(!a)return unavailable();
   const s=latest(a.fence,'status'),d=latest(a.fence,'artifact');
   if(!s||!within(s.observed,t))return view('status_not_current');
+  if(s.state==='cue_quiet'){
+   // Quiescence is not a completion contract. Even independently signed bytes
+   // can supply only a private status label, never a review ticket or artifact.
+   const reversal=one("SELECT seq,observed FROM rv_dual_versions WHERE fence=? AND lane='status' AND state<>'cue_quiet' ORDER BY seq DESC LIMIT 1",a.fence);
+   const wasQuiet=reversal&&one("SELECT 1 AS present FROM rv_dual_versions WHERE fence=? AND lane='status' AND state='cue_quiet' AND seq<? LIMIT 1",a.fence,reversal.seq);
+   if(!d||!within(d.observed,t)||wasQuiet&&d.observed<=reversal.observed)
+    return view('cue_quiet_artifact_required');
+   return view('cue_quiet_artifact_received_manual_check');
+  }
   if(s.state!=='done')return view({waiting:'provider_waiting',running:'provider_running',failed:'provider_failed',unavailable:'status_not_current'}[s.state]??'status_not_current');
   if(!d||!within(d.observed,t))return view('artifact_required');
   const nonDone=one("SELECT seq,observed FROM rv_dual_versions WHERE fence=? AND lane='status' AND state<>'done' ORDER BY seq DESC LIMIT 1",a.fence);
