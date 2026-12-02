@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+const log=execFileSync(process.execPath,['--test','tests/two-ecosystems.test.mjs'],{env:{...process.env,RIVULE_TRACE:'1'},encoding:'utf8'});
+const row=log.split('\n').filter(x=>x.startsWith('TRACE '));
+if(row.length!==1)throw Error('cannot read one locally verified board trace');
+const report=JSON.parse(row[0].slice(6));
+const html=fs.readFileSync('demos/replay.template.html','utf8');
+if(html.split('@@TRACE@@').length!==2)throw Error('template');
+const body=JSON.stringify(report).replace(/</g,'\\u003c');
+const output=process.argv[2]??'./demos/rivule-squad-a2a-replay.html';
+fs.writeFileSync(path.resolve(output),html.replace('@@TRACE@@',body));

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivule · 同一项目，两条工作流</title>
+<style>
+:root{color-scheme:light;background:#f5f2e9;color:#162d2b;font:16px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:clamp(16px,4vw,40px)}h1{font-size:clamp(24px,5vw,40px);line-height:1.12;margin:14px 0 8px}h2{margin:16px 0 9px;font-size:22px}p{margin:0 0 20px;color:#455550}header{border-bottom:1px solid #ced5cb;margin-bottom:22px}small{letter-spacing:.14em;font-weight:650;color:#3f675b}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}button{font:inherit;padding:7px 13px;border-radius:8px;border:1px solid #6f8a7f;background:#fff9e9;color:#142e26;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #926426;outline-offset:2px}.counter{font-variant-numeric:tabular-nums;font-size:14px;margin-right:4px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:#fffdf5;border:1px solid #d4d9ce;border-radius:12px;padding:14px;min-height:130px;box-shadow:0 4px 12px #0e3c1210}.card h3{margin:3px 0 10px;font-size:19px}.state{display:inline-block;padding:4px 10px;background:#dcefe6;border-radius:8px;color:#173a2d;font-weight:600}.warn{background:#f5e5b9;color:#533d0f}.last{font-size:13px;margin:8px 0 0}.receipts{margin-top:14px;color:#40534e;font-size:14px}details{margin-top:15px}summary{cursor:pointer;font-weight:600}ol{padding-left:24px}li{margin-bottom:6px}@media(max-width:540px){.cards{grid-template-columns:1fr}.card{min-height:108px}}
+</style>
+<main>
+<header><small>RIVULE / 离线回放</small><h1>同一项目，两条工作流</h1><p>一边断线，另一边继续交付。这里只回放测试账本。</p></header>
+<div class="controls"><button id="prev">上一步</button><span class="counter" id="num"></span><button id="next">下一步</button><button id="fault">跳到断线</button></div>
+<h2 id="phase" aria-live="polite"></h2><div id="cards" class="cards"></div>
+<div class="receipts" id="receipts"></div><details><summary>查看模拟提交与读回</summary><ol id="events"></ol></details>
+</main>
+<script type="application/json" id="trace">@@TRACE@@</script>
+<script>
+'use strict';
+const q=id=>document.getElementById(id),{trace,traffic}=JSON.parse(q('trace').textContent);
+const labels={submission_unknown:'已登记派单 · 等回执',relay_has_envelope:'中继存单 · 节点未收',readback_unavailable:'断线 · 待读回原单',provider_waits_for_input:'等成员决定',provider_done_artifact_pending:'执行完毕 · 待交文件',artifact_waits_for_owner_review:'成果待验收'};
+const providers={'dsh-squad':['DSH Squad','写操作手册草稿'],'agno-a2a':['Agno / A2A','复核引用']};
+const eventLabels={SYNTHETIC_POST:'模拟提交',SYNTHETIC_DSH_NODE_READ:'读回原 DSH 委派',SYNTHETIC_A2A_GET_TASK:'A2A 查原任务'};
+let step=0;
+const node=(tag,text,cls)=>{const p=document.createElement(tag);p.textContent=text;if(cls)p.className=cls;return p;};
+function render(){
+ const r=trace[step];q('phase').textContent=r.label;q('num').textContent=(step+1)+' / '+trace.length;
+ q('prev').disabled=step===0;q('next').disabled=step===trace.length-1;
+ const cards=r.cards.map(c=>{ const a=node('article','','card'),[who,job]=providers[c.provider];
+ a.append(node('small',who),node('h3',job),node('span',labels[c.state]??c.state,'state'+(c.connection==='recheck_original'?' warn':'')));
+ if(c.lastKnown)a.append(node('p','上次核对：'+labels[c.lastKnown],'last'));return a;});
+ q('cards').replaceChildren(...cards);
+ q('receipts').textContent='整段回放：各提交 '+traffic.filter(x=>x[0]==='SYNTHETIC_POST').length/2+' 次 · 无重复派发';
+}
+q('events').replaceChildren(...traffic.map(x=>node('li',eventLabels[x[0]]+'：'+x.slice(1).join(' / '))));
+q('prev').onclick=()=>{if(step){step--;render();}};q('next').onclick=()=>{if(step+1<trace.length){step++;render();}};q('fault').onclick=()=>{step=trace.findIndex(x=>x.cards.some(c=>c.state==='readback_unavailable'));render();};render();
+</script>
+</html>

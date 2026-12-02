@@ -1,0 +1,22 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import A from 'node:assert/strict';
+const html=fs.readFileSync('demos/rivule-squad-a2a-replay.html','utf8');
+const blocks=[...html.matchAll(/<script\b([\s\S]*?)>([\s\S]*?)<\/script>/gi)];
+A.equal(blocks.length,2);
+A(!/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/.test(blocks[1][2]));
+A(!/\b(?:href|src)=["']https?:/.test(html));
+function n(){return {children:[],append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}}}
+const dom=new Map();const get=id=>{if(!dom.has(id))dom.set(id,n());return dom.get(id);};
+get('trace').textContent=blocks[0][2];vm.runInNewContext(blocks[1][2],{document:{getElementById:get,createElement:n}});
+A.equal(get('num').textContent,'1 / 6');A.equal(get('prev').disabled,true);
+A.equal(get('events').children.length,7);
+get('next').onclick();A.equal(get('num').textContent,'2 / 6');
+get('fault').onclick();A.equal(get('num').textContent,'3 / 6');
+const states=()=>get('cards').children.map(x=>x.children[2].textContent);
+A.deepEqual(states(),['断线 · 待读回原单','成果待验收']);A.match(get('cards').children[0].children[3].textContent,/中继存单/);
+get('next').onclick();A.deepEqual(states(),['等成员决定','成果待验收']);
+get('next').onclick();A.deepEqual(states(),['执行完毕 · 待交文件','成果待验收']);
+get('next').onclick();A.deepEqual(states(),['成果待验收','成果待验收']);A.equal(get('next').disabled,true);
+get('prev').onclick();A.equal(get('num').textContent,'5 / 6');
+console.log('six-step HTML interaction passed; no external assets or calls');
