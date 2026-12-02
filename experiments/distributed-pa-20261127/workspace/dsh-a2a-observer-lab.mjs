@@ -22,20 +22,28 @@ export function openObserverLab(db,bindings){
  const rows=Object.freeze(bindings.map(canonical));
  if(rows.length!==2||rows[0].project!==rows[1].project||rows[0].source===rows[1].source||
     rows[0].work===rows[1].work||rows[0].seat===rows[1].seat)throw TypeError('two distinct seat fixtures required');
- db.exec(`CREATE TABLE IF NOT EXISTS rv_observer_lab(
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  db.exec(`CREATE TABLE IF NOT EXISTS rv_observer_lab(
   binding TEXT PRIMARY KEY, issued INTEGER NOT NULL DEFAULT 0, settled INTEGER NOT NULL DEFAULT 0,
-  connection TEXT NOT NULL DEFAULT 'not_checked', delivery TEXT, execution TEXT, revision INTEGER)`);
+  connection TEXT NOT NULL DEFAULT 'not_checked', delivery TEXT, execution TEXT, revision INTEGER, reason TEXT)`);
+  if(!db.prepare('PRAGMA table_info(rv_observer_lab)').all().some(c=>c.name==='reason'))
+   db.exec('ALTER TABLE rv_observer_lab ADD COLUMN reason TEXT');
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
  const key=b=>JSON.stringify(b);
  const load=db.prepare('SELECT * FROM rv_observer_lab WHERE binding=?');
  const bind=db.prepare('INSERT OR IGNORE INTO rv_observer_lab(binding) VALUES (?)');
  const issue=db.prepare('UPDATE rv_observer_lab SET issued=issued+1 WHERE binding=? RETURNING issued');
  const write=db.prepare(`UPDATE rv_observer_lab SET
-  settled=?,connection=?,delivery=?,execution=?,revision=? WHERE binding=? AND issued=? AND settled<?`);
+  settled=?,connection=?,delivery=?,execution=?,revision=?,reason=? WHERE binding=? AND issued=? AND settled<?`);
  for(const b of rows)bind.run(key(b));
  const by=(project,work)=>rows.find(b=>b.project===project&&b.work===work);
  const visible=(b,row)=>Object.freeze({
   work:b.work,seat:b.seat,provider:b.source,connection:row.issued>row.settled?'checking':row.connection,
   delivery:row.delivery,execution:row.execution,
+  ...(['RUNNING','running'].includes(row.execution)?{executor:'unknown'}:{}),
+  ...(row.reason==='EXECUTION_INTERRUPTED'?{executor:'interrupted'}:{}),
   next:['COMPLETED','provider_done_review_required'].includes(row.execution)?'artifact_review_pending':
    ['WAITING_HUMAN','provider_waits_for_input'].includes(row.execution)?'receiver_decides':
    row.execution==='provider_waits_for_auth'?'receiver_auth_required':null
@@ -45,9 +53,9 @@ export function openObserverLab(db,bindings){
   const sequence=own(ticket,'sequence'),r=load.get(key(b));
   return Number.isSafeInteger(sequence)&&sequence===r.issued&&sequence>r.settled?r:null;
  };
- const save=(b,ticket,connection,d,e,v)=>{
+ const save=(b,ticket,connection,d,e,v,reason=null)=>{
   const n=own(ticket,'sequence');
-  return write.run(n,connection,d,e,v,key(b),n,n).changes===1?connection:'obsolete';
+  return write.run(n,connection,d,e,v,reason,key(b),n,n).changes===1?connection:'obsolete';
  };
  return Object.freeze({
   start(project,work){
@@ -60,8 +68,13 @@ export function openObserverLab(db,bindings){
    const local=createNativeReadbackLab({node:b.node,peer:b.peer,delegation:b.ref,route:b.route});
    if(r.execution!==null)local.observe(1,b.node,asNative(b,r));
    const out=local.observe(2,sourceNode,raw);
-   if(out.connection!=='current')return save(b,ticket,out.connection,r.delivery,r.execution,r.revision);
-   return save(b,ticket,'current',out.delivery,out.execution,own(raw,'revision'));
+   if(out.connection!=='current')return save(b,ticket,out.connection,r.delivery,r.execution,r.revision,r.reason);
+   const revision=own(raw,'revision');
+   // Only the exact failed-task code is interpreted. The same terminal row
+   // may be read again without its reason; that null cannot erase evidence.
+   const reason=out.execution==='FAILED'&&(own(raw,'errorCode')==='EXECUTION_INTERRUPTED'||r.reason==='EXECUTION_INTERRUPTED')
+    ?'EXECUTION_INTERRUPTED':null;
+   return save(b,ticket,'current',out.delivery,out.execution,revision,reason);
   },
   readA2a(project,work,ticket,sourceRef,projection){
    const b=by(project,work),r=b?.source==='a2a'&&take(b,ticket);

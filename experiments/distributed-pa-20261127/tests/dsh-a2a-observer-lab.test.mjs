@@ -98,3 +98,58 @@ test('an interrupted poll remains checking after restart, with an explicit refre
  A.equal(h.app.readDsh(project,dsh.work,refresh,dsh.node,p('RUNNING',2)),'current');
  A.equal(h.app.board(project)[0].execution,'RUNNING');
 });
+
+test('a genuinely stopped lab executor is different from losing the monitor read',async t=>{
+ const {fork}=await import('node:child_process');
+ const {once}=await import('node:events');
+ const {fileURLToPath}=await import('node:url');
+ const dir=mkdtempSync(join(tmpdir(),'rivule-stop-fixture-')),providerFile=join(dir,'fixture-provider.sqlite'),children=[];
+ t.after(async()=>{for(const p of children)if(p.exitCode===null&&p.signalCode===null){const end=once(p,'exit');p.kill();await end;}rmSync(dir,{recursive:true,force:true});});
+ const start=async mode=>{
+  const p=fork(fileURLToPath(new URL('./isolated-executor-process.mjs',import.meta.url)),[providerFile,mode],{stdio:['ignore','ignore','ignore','ipc'],execArgv:[]});
+  children.push(p);const [v]=await Promise.race([once(p,'message'),once(p,'exit').then(()=>{throw Error('fixture did not start');})]);
+  A.equal(v.ready,true);return p;
+ };
+ const worker=await start('initial-dsh'),other=await start('initial-a2a'),h=open(t)();
+ const read=()=>{
+  const db=new DatabaseSync(providerFile,{readOnly:true});try{return db.prepare('SELECT * FROM fixture_task ORDER BY provider DESC').all();}finally{db.close();}
+ };
+ const observeD=row=>readD(h,row.state,row.revision,row.reason?{errorCode:row.reason}:{});
+ const observeA=row=>h.app.readA2a(project,a2a.work,h.app.start(project,a2a.work),row.ref,
+  {state:row.state==='TASK_STATE_WORKING'?'running':'provider_done_review_required'});
+ const snapshot=()=>h.app.board(project).map(({provider,connection,execution,executor,next})=>({provider,connection,execution,executor:executor??null,next}));
+ let [d,a]=read();A.equal(observeD(d),'current');A.equal(observeA(a),'current');
+ A.deepEqual(snapshot().map(x=>x.executor),['unknown','unknown']);
+ // Only the monitor dropped; the independent fixture process is unaffected.
+ A.equal(h.app.readDsh(project,dsh.work,h.app.start(project,dsh.work),dsh.node,null),'unavailable');
+ A.deepEqual(snapshot().map(x=>x.connection),['unavailable','current']);
+ const stop=async p=>{const stopped=once(p,'exit');A.ok(p.kill('SIGTERM'));const [,signal]=await stopped;A.equal(signal,'SIGTERM');};
+ await stop(worker);
+ A.equal(other.signalCode,null);
+ await start('restart-dsh');[d,a]=read();
+ A.equal(observeD(d),'current');A.equal(observeA(a),'current');
+ A.deepEqual(snapshot(),[
+  {provider:'dsh',connection:'current',execution:'FAILED',executor:'interrupted',next:null},
+  {provider:'a2a',connection:'current',execution:'running',executor:'unknown',next:null}]);
+ await stop(other);
+ await start('restart-a2a');[,a]=read();
+ A.equal(observeA(a),'current');
+ A.equal(snapshot()[1].executor,'unknown','fresh A2A read after executor exit is not a heartbeat');
+ A.equal(readD(h,'FAILED',d.revision,{summary:'arbitrary failure reason not exported'}),'current');
+ A.equal(snapshot()[0].executor,'interrupted','duplicate minimal response does not erase exact structured reason');
+ A.equal(readD(h,'RUNNING',d.revision+1),'conflict');
+ A.equal(snapshot()[0].executor,'interrupted');
+ A.deepEqual(read().map(r=>[r.ref,r.sends]),[[dsh.ref,1],[a2a.ref,1]]);
+ A.equal(h.app.dispatch,undefined);
+});
+test('only the known structured reason from the pinned DSH task appears; old lab schema is retained',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ db.exec(`CREATE TABLE rv_observer_lab(binding TEXT PRIMARY KEY, issued INTEGER NOT NULL DEFAULT 0,
+  settled INTEGER NOT NULL DEFAULT 0, connection TEXT NOT NULL DEFAULT 'not_checked', delivery TEXT, execution TEXT, revision INTEGER)`);
+ const h={app:openObserverLab(db,[dsh,a2a])};
+ A.equal(readD(h,'RUNNING',1,{errorCode:'EXECUTION_INTERRUPTED'}),'current');
+ A.equal(h.app.board(project)[0].executor,'unknown');
+ A.equal(readD(h,'FAILED',2,{errorCode:'fixture private provider reason'}),'current');
+ A.equal(h.app.board(project)[0].executor,undefined);
+ A.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM rv_observer_lab').all()),/fixture private provider reason/);
+});
