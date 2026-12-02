@@ -1,0 +1,23 @@
+✔ DSH offline during independent A2A finish, then resumes same task with distinct delivery and execution (12.474331ms)
+✔ two coordinators and cold restart keep an earlier read from overwriting a newer issued ticket (4.308846ms)
+✔ wrong work, wrong task source, stale reads and a new epoch have independent rows (2.2457ms)
+✔ completion then contradictory response preserves only last verified metadata; no bodies stored (3.828918ms)
+✔ an interrupted poll remains checking after restart, with an explicit refresh of the bound task (1.729418ms)
+✔ a genuinely stopped lab executor is different from losing the monitor read (565.53604ms)
+✔ only the known structured reason from the pinned DSH task appears; old lab schema is retained (1.552944ms)
+✔ mere MCP tools, crossed advertisements and unknown profiles do not establish task support (1.265956ms)
+✔ the local descriptor targets only tasks/get; extension binds headers to the exact task (1.73312ms)
+✔ per-grant route, RPC correlation and task are all checked (0.440705ms)
+✔ legacy completion carries no result; extension validates its distinct shape (0.702591ms)
+✔ input and result content never leak to board state; embedded tool error is not a deliverable (0.660273ms)
+✔ a successfully read working record, and not-found or access failure, never prove liveness or failure (0.630886ms)
+✔ drops late packets and conflicting terminal responses; identical terminal remains idempotent (0.373119ms)
+✔ accepts an input round trip with new timestamps; rejects reused handles or contradictory equal-time packets (0.278609ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 780.998433
