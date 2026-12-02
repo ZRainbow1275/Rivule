@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-02",
+  "records": [{
+    "id": "cn-qoderwake-automation",
+    "name": "QoderWake CN 自动任务",
+    "product_kind": "work_assistant",
+    "route": "watch",
+    "verified_contract_zh": "官方支持 API 触发和原生运行历史；同 wakeSessionUniqueId 只续上下文，不去重。CLI 可查会话运行与指定执行。",
+    "activation_gate_zh": "离线验证先锁原回执与执行 ID，映射缺失不猜最近执行、不补发、不验收。真实只读权限和回包映射待核。",
+    "market_or_residency": "Qoder CN 账户与执行环境；不推断国际版或 QQ 与 Discord 通知能力。",
+    "documented_market": "与 QoderWork、QBot、Qoder Cloud Agents 分列，不复用凭据、额度规则或回执。",
+    "sources": [
+      "https://docs.qoder.cn/en/qoderwake/automated-tasks",
+      "https://docs.qoder.cn/en/qoderwake/cli-reference",
+      "https://docs.qoder.com/qoderwake/im-configuration"
+    ]
+  }]
+}
