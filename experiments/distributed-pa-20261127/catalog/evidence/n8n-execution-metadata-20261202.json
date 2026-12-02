@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-02",
+  "records": [
+    {
+      "id": "n8n-execution-metadata",
+      "name": "n8n 工作流执行（原单状态）",
+      "product_kind": "platform",
+      "route": "connector_read",
+      "verified_contract_zh": "公开 API 通过指定执行 ID 查原单；可以不包含执行明细。execution:read 是密钥动作范围，项目身份与工作流可见性单独核对。",
+      "activation_gate_zh": "已有执行只读的离线门禁；禁止凭成功状态验收成果，不开真实密钥、自动重试、恢复或读取原始运行数据。",
+      "market_or_residency": "云或自托管；实例区、下游模型与日志留存各自验证。",
+      "documented_market": "n8n 工作流平台，和同厂的 Nod 个人助理分开。",
+      "sources": [
+        "https://docs.n8n.io/connect/n8n-api/authentication.md",
+        "https://github.com/n8n-io/n8n/blob/master/packages/%40n8n/cli/src/client.ts",
+        "https://github.com/n8n-io/n8n/blob/master/packages/workflow/src/execution-status.ts"
+      ]
+    }
+  ]
+}

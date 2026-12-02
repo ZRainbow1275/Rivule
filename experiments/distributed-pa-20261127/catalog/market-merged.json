@@ -132,6 +132,32 @@
     ]
   },
   {
+    "id": "n8n-execution-metadata",
+    "name": "n8n 工作流执行（原单状态）",
+    "type": "platform",
+    "market": "both",
+    "reviewed": "2026-12-02",
+    "routes": [
+      {
+        "mode": "read",
+        "stage": "documented",
+        "effect": "read-status",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://docs.n8n.io/connect/n8n-api/authentication.md",
+      "https://github.com/n8n-io/n8n/blob/master/packages/%40n8n/cli/src/client.ts",
+      "https://github.com/n8n-io/n8n/blob/master/packages/workflow/src/execution-status.ts"
+    ],
+    "limits": [
+      "公开 API 通过指定执行 ID 查原单；可以不包含执行明细。execution:read 是密钥动作范围，项目身份与工作流可见性单独核对。",
+      "已有执行只读的离线门禁；禁止凭成功状态验收成果，不开真实密钥、自动重试、恢复或读取原始运行数据。",
+      "云或自托管；实例区、下游模型与日志留存各自验证。",
+      "n8n 工作流平台，和同厂的 Nod 个人助理分开。"
+    ]
+  },
+  {
     "id": "openclaw",
     "name": "OpenClaw",
     "type": "self-hosted",

@@ -1,0 +1,7 @@
+{
+  "products": 182,
+  "coverage": {
+    "needs_bound_account": 81,
+    "not_automatable": 101
+  }
+}

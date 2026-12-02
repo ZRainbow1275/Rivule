@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "timeline": [
+    {
+      "scene": "两席原单编号相同，各在自己的实例",
+      "state": [
+        "provider_done_artifact_required",
+        "provider_running"
+      ]
+    },
+    {
+      "scene": "中区读密钥混入重试权限，中区不发查询",
+      "state": [
+        "scope_not_verified",
+        "provider_running"
+      ]
+    },
+    {
+      "scene": "中区异常返回明细，外区在等待；不自动续跑",
+      "state": [
+        "unexpected_execution_details",
+        "provider_waiting_do_not_resume"
+      ]
+    }
+  ],
+  "metadataReads": 5,
+  "callsToN8n": 0,
+  "sends": 0,
+  "acceptances": 0
+}

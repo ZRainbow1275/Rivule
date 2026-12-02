@@ -6,7 +6,7 @@ const doc={createElement:node,getElementById:x=>els[x],createDocumentFragment:()
 const html=fs.readFileSync(process.argv[2]??'catalog/Rivule-PA-接入清单.html','utf8'),code=html.match(/<script>([\s\S]+)<\/script>/)[1];
 const context={document:doc};vm.runInNewContext(code,context);
 const count=()=>els.cards.children.filter(n=>n.tag==='article').length;
-const all=count();A.equal(all,181);A.equal(els.stats.children.length,3);
+const all=count();A.equal(all,182);A.equal(els.stats.children.length,3);
 els.mode.value='push';els.mode.on();A(count()>0&&count()<all);
 els.mode.value='';els.market.value='';els.search.value='Dify 已发布';els.search.on();A.equal(count(),1);A.match(els.cards.children[0].children[0].textContent, /Dify/);els.search.value='';els.search.on();
 els.search.value='Windmill 固定版';els.search.on();A.equal(count(),1);A.match(els.cards.children[0].children[0].textContent,/Windmill/);els.search.value='';els.search.on();
@@ -25,6 +25,10 @@ const wiro=els.cards.children[0];A(wiro.children[0].textContent.includes("Wiro")
 A(wiro.children.some(n=>n.tag==="span"&&n.textContent==="主动派工 · 有官方说明"));
 A(wiro.children.find(n=>n.tag==="ul").children.some(n=>n.textContent.includes("没有实际发送器")));
 els.market.value="cn";els.market.on();A.equal(count(),0);els.market.value="global";els.market.on();A.equal(count(),1);els.market.value="";
-els.search.value='no-provider-should-exist';els.search.on();A.equal(count(),0);A.equal(els.cards.children[0].tag,'p');
+els.market.value='';els.mode.value='read';els.search.value='n8n 工作流执行';els.search.on();A.equal(count(),1);
+A(els.cards.children[0].children.some(n=>n.tag==='span'&&n.textContent.includes('查阅状态')));
+A(els.cards.children[0].children.find(n=>n.tag==='ul').children.some(n=>n.textContent.includes('禁止凭成功状态验收')));
+for (const mode of ['push','pull']) {els.mode.value=mode;els.mode.on();A.equal(count(),0);}
+els.mode.value='';els.search.value='no-provider-should-exist';els.search.on();A.equal(count(),0);A.equal(els.cards.children[0].tag,'p');
 A(!/https?:[^\s"'<>]+[?&](token|secret|key)=/i.test(html));
 console.log(JSON.stringify({verified:all,search:true,filter:true,empty:true,recipientNetworkCalls:0}));
