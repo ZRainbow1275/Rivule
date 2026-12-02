@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-02",
+  "records": [{
+    "id": "manus-cue",
+    "name": "Manus Cue",
+    "product_kind": "work_assistant",
+    "route": "watch",
+    "verified_contract_zh": "Manus V2 主 task 是持续对话。原用户消息能证实投递；主 Agent 停止后，原任务仍可能运行后台工作。",
+    "activation_gate_zh": "对到本轮原消息和可信归属后才看原子任务；停止且后台明确已停仍须核对原件，旧任务缺字段维持未知，不重派。合成夹具已验证，未接真实账户。",
+    "documented_market": "Cue by Manus（cue.im）和 Plus One Labs 的 Cue OS 分开，不交换身份或授权。",
+    "sources": [
+      "https://cue.im/",
+      "https://open.manus.ai/docs/v2/agents-overview",
+      "https://open.manus.ai/docs/v2/task-lifecycle",
+      "https://open.manus.ai/docs/v2/task.detail",
+      "https://open.manus.ai/docs/v2/task.sendMessage",
+      "https://open.manus.ai/docs/v2/task.listMessages"
+    ]
+  }, {
+    "id": "plus-one-cue-os",
+    "name": "Cue OS（Plus One Labs）",
+    "product_kind": "work_assistant",
+    "route": "watch",
+    "verified_contract_zh": "Cue OS 有独立 CLI、本机会话和 Local/Remote Routines；官方支持查看计划详情和最近运行。列表绿勾与上一次真实结果不是同一个状态。",
+    "activation_gate_zh": "先核专用身份、执行地与绑定本轮的明确回执；本机会话和远程聊天不混做任务号。未证实 Rivule 可拿到官方原单运行回执，先观察，禁自动补派。",
+    "market_or_residency": "独立服务，主页公开邀请/候补；市场、账户、处理地域按实际产品资格，不沿用 Manus。",
+    "sources": [
+      "https://cueos.ai/",
+      "https://github.com/cueos",
+      "https://docs.cueos.ai/cue-cli",
+      "https://docs.cueos.ai/cue-cli/cue-agent",
+      "https://docs.cueos.ai/features/communication/routines"
+    ]
+  }]
+}

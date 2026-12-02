@@ -8,7 +8,7 @@
 
 - `evidence/domestic.json` 与 `evidence/international.json` 保留核验来源、具体能力、入口条件及尚未证明的能力。合并表去重的是同一入口；同品牌但授权或执行方向不同的入口保留为独立行。品牌数、产品入口数和离线验证数是三个指标。
 - 加一条记录，先证明“谁发起→什么凭据→拿到什么回执”，再注明部署和费用。数据接入、设备扩展、文本回复、触发脚本和完整任务派工不混称。
-- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json both:catalog/evidence/langflow-selfhost-20261130.json both:catalog/evidence/agno-agentos-20261201.json cn:catalog/evidence/coze-ai-deployment-20261202.json both:catalog/evidence/n8n-execution-metadata-20261202.json cn:catalog/evidence/qoderwake-cn-20261202.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
+- 重建：`node catalog/merge-evidence.mjs global:catalog/evidence/international.json cn:catalog/evidence/domestic.json global:catalog/evidence/international-late-additions-20261128.json global:catalog/evidence/wiro-20261129.json both:catalog/evidence/dify-selfhost-20261130.json both:catalog/evidence/windmill-selfhost-20261130.json both:catalog/evidence/langflow-selfhost-20261130.json both:catalog/evidence/agno-agentos-20261201.json cn:catalog/evidence/coze-ai-deployment-20261202.json both:catalog/evidence/n8n-execution-metadata-20261202.json cn:catalog/evidence/qoderwake-cn-20261202.json global:catalog/evidence/cue-product-and-quiescence-20261202.json && node catalog/build-catalog-view.mjs catalog/market-merged.json && node catalog/smoke-view.cjs`
 - 实验测试：`node --test tests/*.test.mjs adapter/*.test.mjs`。此清单内无 provider token 或生产绑定，不向第三方发送请求。OpenAssistant REST 与 MCP 是两个出口；官方 CLI 派工也只表示路线存在，须独立评估执行器和原会话回执。
 
 11 月 28 日补录 3 个不同入口：inference shell 国际托管运行时（REST 和 A2A 两种协议归同条）、Poppy 企业互通规范、TaskBullet 人工交接。三条均非真实接入；Poppy 不扩大个人 Muse 直推能力。
@@ -30,3 +30,5 @@
 12 月 2 日补录 n8n 原执行元数据（与 Nod 分列）。官方有只读范围和查询；合成通过不等于真实授权。不会自动恢复等待态、读原运行数据，或将成功状态作为交稿。详见 [原单状态及边界](../docs/N8N-EXECUTION-READBACK.zh.md)。
 
 12 月 2 日补录 QoderWake CN 自动任务，先列观察。接受 HTTP 回包和复用上下文不能证明唯一执行；原单映射和实际只读权限未核。国际版 QQ 只回最终文本或 Markdown 的说明不直接外推 CN。
+
+12 月 2 日将 Plus One Labs 的 Cue OS 独立登记为观察入口，不借用 Manus Cue 的 API 或账号。原 Manus Cue 派工候选维持原级别；追加停轮、持续后台、原子任务归属三项核对，详见 [Cue 停止状态对账](../docs/CUE-ORIGINAL-ATTEMPT-QUIESCENCE.zh.md)。
