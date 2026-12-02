@@ -30,6 +30,13 @@
       ]
     },
     {
+      "label": "主 Agent 只领取当前版本一次；打开复核不等于验收",
+      "state": [
+        "coordinator_review_opened",
+        "provider_waiting"
+      ]
+    },
+    {
       "label": "东席读权限改变，旧复核票失效；西席双证齐全",
       "state": [
         "status_not_current",
@@ -46,6 +53,7 @@
   ],
   "readCount": 4,
   "reviewQueueRows": 2,
+  "historicalReviewOpenings": 1,
   "liveReviewTickets": 0,
   "acceptances": 0,
   "providerNetworkCalls": 0

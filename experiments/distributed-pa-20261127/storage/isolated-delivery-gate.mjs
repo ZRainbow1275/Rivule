@@ -5,6 +5,8 @@ const scopeFields=['owner','seat','task'];
 const bindingFields=[...scopeFields,'attempt','epoch','region','statusProvider','statusResource','statusGrant','artifactLane','artifactGrant'];
 const statusFields=[...bindingFields,'evidenceId','sequence','observedAt','state'];
 const artifactFields=[...bindingFields,'evidenceId','sequence','observedAt','digest','byteLength'];
+const claimFields=[...scopeFields,'fence','ticket','cut','reviewer','expiresAt'];
+const keyBytes=k=>k.export({type:'spki',format:'der'});
 const alias=s=>typeof s==='string'&&/^fixture-[a-z0-9][a-z0-9-]{0,43}$/.test(s);
 const seq=n=>Number.isSafeInteger(n)&&n>=1;
 const stamp=n=>Number.isSafeInteger(n)&&n>=0;
@@ -38,19 +40,28 @@ export function artifactStatementBytes(record){
    !seq(r.byteLength)||r.byteLength>65_536)throw TypeError('Invalid synthetic artifact statement');
  return Buffer.from(pack('rivule.lab.delivery.artifact/1',r,artifactFields),'utf8');
 }
+export function reviewerAdmissionBytes(record){
+ const r=exact(record,claimFields);
+ if(!r||!scopeFields.every(k=>alias(r[k]))||!['fence','ticket','cut'].every(k=>hex(r[k]))||
+    !alias(r.reviewer)||!stamp(r.expiresAt))throw TypeError('Invalid synthetic reviewer admission');
+ return Buffer.from(pack('rivule.lab.delivery.reviewer-admission/1',r,claimFields),'utf8');
+}
 const view=(state,extra)=>Object.freeze(extra?{state,...extra}:{state});
 const unavailable=()=>view('not_visible');
 const systemMaxStalenessMs=120_000;
-export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPublicKey,verifyStatusAttestation}={}){
+export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPublicKey,verifyStatusAttestation,reviewerPublicKey}={}){
  if(enabled!==true)return Object.freeze({inspect:()=>view('disabled')});
  if(!db||typeof db.prepare!=='function'||typeof clock!=='function'||typeof verifyStatusAttestation!=='function'||
    artifactPublicKey?.type!=='public'||artifactPublicKey.asymmetricKeyType!=='ed25519')
   throw TypeError('Explicit synthetic host wiring with a local read-only status verifier is required');
+ if(reviewerPublicKey!==undefined&&(reviewerPublicKey.type!=='public'||reviewerPublicKey.asymmetricKeyType!=='ed25519'||
+    keyBytes(reviewerPublicKey).equals(keyBytes(artifactPublicKey))))throw TypeError('Use a separate synthetic reviewer key');
  db.exec(`
  CREATE TABLE IF NOT EXISTS rv_dual_binding (scope TEXT PRIMARY KEY, binding TEXT NOT NULL, fence TEXT NOT NULL, epoch INTEGER NOT NULL, enabled INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS rv_dual_versions (fence TEXT NOT NULL, lane TEXT NOT NULL, seq INTEGER NOT NULL, evidence TEXT NOT NULL, observed INTEGER NOT NULL, state TEXT, digest TEXT, proof_hash TEXT NOT NULL,
   PRIMARY KEY(fence,lane,seq), UNIQUE(fence,lane,evidence));
  CREATE TABLE IF NOT EXISTS rv_dual_review (fence TEXT NOT NULL, ticket TEXT NOT NULL, status_seq INTEGER NOT NULL, artifact_seq INTEGER NOT NULL, PRIMARY KEY(fence,ticket));
+ CREATE TABLE IF NOT EXISTS rv_dual_review_claim (fence TEXT NOT NULL, ticket TEXT NOT NULL, snapshot TEXT NOT NULL, admitted_at INTEGER NOT NULL, PRIMARY KEY(fence,ticket));
  `);
  const run=(sql,...args)=>db.prepare(sql).run(...args);
  const one=(sql,...args)=>db.prepare(sql).get(...args);
@@ -62,7 +73,7 @@ export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPubl
  const now=()=>{const n=clock();if(!stamp(n))throw TypeError('invalid clock');return n;};
  const row=s=>one('SELECT * FROM rv_dual_binding WHERE scope = ?',key(s));
  const live=s=>{const active=s&&row(s);return active?.enabled===1?active:null;};
- const latest=(fence,lane)=>one('SELECT seq,evidence,observed,state,digest FROM rv_dual_versions WHERE fence=? AND lane=? ORDER BY seq DESC LIMIT 1',fence,lane);
+ const latest=(fence,lane)=>one('SELECT seq,evidence,observed,state,digest,proof_hash FROM rv_dual_versions WHERE fence=? AND lane=? ORDER BY seq DESC LIMIT 1',fence,lane);
  const within=(at,t)=>stamp(at)&&at<=t&&t-at<=systemMaxStalenessMs;
  const exactAgain=(b,row)=>row?.enabled===1&&fingerprint(b)===row.fence;
  function configure(raw){
@@ -136,16 +147,19 @@ export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPubl
   // Fresh repeats of the same evidence extend freshness but do not enqueue
   // another review. A contradictory status or changed bytes creates a new cut.
   const ticket=sha(JSON.stringify(['rivule.lab.delivery.ticket/1',a.fence,startStatus.seq,startArtifact.seq,d.digest]));
-  return {state:'eligible_for_review',ticket,fence:a.fence,statusSequence:s.seq,artifactSequence:d.seq};
+  const cut=sha(JSON.stringify(['rivule.lab.delivery.review-cut/1',a.fence,ticket,s.seq,s.proof_hash,d.seq,d.proof_hash]));
+  return {state:'eligible_for_review',ticket,fence:a.fence,statusSequence:s.seq,artifactSequence:d.seq,cut};
  }
+ const rowQueued=(f,t)=>one('SELECT 1 AS present FROM rv_dual_review WHERE fence=? AND ticket=?',f,t);
+ const rowClaimed=(f,t)=>one('SELECT 1 AS present FROM rv_dual_review_claim WHERE fence=? AND ticket=?',f,t);
  function inspect(raw){
   const q=query(raw);if(!q)return unavailable();
   return transact(()=>{
    const state=derive(q,now());
    if(state.state!=='eligible_for_review')return state;
    const {ticket,fence}=state;
-   return view(one('SELECT 1 AS present FROM rv_dual_review WHERE fence=? AND ticket=?',fence,ticket)?
-    'coordinator_review_pending':'eligible_for_review',{ticket});
+   return view(rowClaimed(fence,ticket)?'coordinator_review_opened':
+    rowQueued(fence,ticket)?'coordinator_review_pending':'eligible_for_review',{ticket});
   });
  }
  function requestReview(raw,ticket){
@@ -157,5 +171,32 @@ export function createSyntheticDeliveryGate(db,{enabled=false,clock,artifactPubl
    return view(n.changes===1?'coordinator_review_pending':'already_queued');
   });
  }
- return Object.freeze({configure,revoke,recordStatus,recordArtifact,inspect,requestReview});
+ // Host-only synthetic operations; no network, no receipt/original document is returned.
+ // The logical review ticket survives identical refreshes; each admission binds the latest exact cut.
+ function reviewChallenge(raw,ticket){
+  const q=query(raw);if(!reviewerPublicKey||!q||!hex(ticket))return unavailable();
+  return transact(()=>{
+   const t=now(),d=derive(q,t);
+   if(d.state!=='eligible_for_review'||d.ticket!==ticket||!rowQueued(d.fence,ticket)||rowClaimed(d.fence,ticket))return unavailable();
+   return view('review_admission_required',{challenge:Object.freeze({...q,ticket,fence:d.fence,cut:d.cut})});
+  });
+ }
+ function claimReview(raw,signature){
+  if(!reviewerPublicKey)return unavailable();
+  try{
+   const a=exact(raw,claimFields),statement=reviewerAdmissionBytes(a);
+   if(!Buffer.isBuffer(signature)||signature.length!==64||!verify(null,statement,reviewerPublicKey,signature))return unavailable();
+   return transact(()=>{
+    const t=now(),active=live(a),d=derive(a,t);
+    if(d.state!=='eligible_for_review'||d.fence!==a.fence||d.ticket!==a.ticket||d.cut!==a.cut||
+       a.expiresAt<=t||a.expiresAt-t>30_000||!rowQueued(d.fence,d.ticket))return unavailable();
+    const b=JSON.parse(active.binding);
+    if(a.reviewer===b.statusGrant||a.reviewer===b.artifactGrant)return unavailable();
+    const q=run('INSERT OR IGNORE INTO rv_dual_review_claim VALUES(?,?,?,?)',d.fence,d.ticket,d.cut,t);
+    return q.changes===1?view('coordinator_review_opened'):unavailable();
+   });
+  }catch{return unavailable();}
+ }
+ const ports={configure,revoke,recordStatus,recordArtifact,inspect,requestReview};
+ return Object.freeze(reviewerPublicKey?{...ports,reviewChallenge,claimReview}:ports);
 }
