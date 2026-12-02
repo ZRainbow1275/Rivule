@@ -1,0 +1,52 @@
+{
+  "synthetic": true,
+  "timeline": [
+    {
+      "label": "东席原单成功，西席原单仍等输入；都未交稿",
+      "state": [
+        "artifact_required",
+        "provider_waiting"
+      ]
+    },
+    {
+      "label": "独立西席交稿先到；东席的签名改成西席被隔离",
+      "state": [
+        "artifact_required",
+        "provider_waiting"
+      ]
+    },
+    {
+      "label": "东席有两路证据，可以请主 Agent 复核",
+      "state": [
+        "eligible_for_review",
+        "provider_waiting"
+      ]
+    },
+    {
+      "label": "冷启动和状态刷新，不重复入队",
+      "state": [
+        "coordinator_review_pending",
+        "provider_waiting"
+      ]
+    },
+    {
+      "label": "东席读权限改变，旧复核票失效；西席双证齐全",
+      "state": [
+        "status_not_current",
+        "eligible_for_review"
+      ]
+    },
+    {
+      "label": "西席换一轮，新任务不能沿用上一轮成果",
+      "state": [
+        "status_not_current",
+        "status_not_current"
+      ]
+    }
+  ],
+  "readCount": 4,
+  "reviewQueueRows": 2,
+  "liveReviewTickets": 0,
+  "acceptances": 0,
+  "providerNetworkCalls": 0
+}
