@@ -3,6 +3,7 @@
 // notifications or network requests are persisted here.
 import {createHash} from 'node:crypto';
 import {compareAcceptedClaims} from './compare-accepted-claims.mjs';
+import {buildClaimLineageVerifier} from './verify-claim-lineage.mjs';
 import {attemptKey,BoardConflict,createJournal,decide,mockWaitingPhase,projectBoard,projectDispatchPreview,reviewedDispatchFacts,reviewedSubmissionFacts} from '../src/sdk/coordination-board.mjs';
 import {classifyWindmillPinnedFlowFixture} from '../adapter/windmill-pinned-flow-fixture.mjs';
 import {classifyDifyWorkflowFixture} from '../adapter/dify-workflow-readback-fixture.mjs';
@@ -19,6 +20,7 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
  if(claimComparisonFixture!==undefined&&(!valid(claimComparisonFixture?.scope)||
     !valid(claimComparisonFixture?.task)||typeof claimComparisonFixture.resolve!=='function'))
   throw new TypeError('pinned claim comparison fixture required');
+ const verifyLineage=claimComparisonFixture?.issuerRegistry===undefined?undefined:buildClaimLineageVerifier(claimComparisonFixture.issuerRegistry);
  const mcpSkillAuthority=Symbol('offline-mcp-skill-host');
  const resolver=reviewedDispatch?.resolve;
  const resultResolver=reviewedDispatch?.resolveMockResult;
@@ -54,9 +56,15 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
   const scope=journal.scope;
   if(claimComparisonFixture?.scope===scope&&claimComparisonFixture.task===command?.task&&command.type==='accept'){
    const binding=claimComparisonFixture.resolve(journal);
-   const comparison=compareAcceptedClaims(binding);
+   const comparison=compareAcceptedClaims({...binding,pin:verifyLineage?{...binding?.pin,scope}:binding?.pin,verifyLineage});
    const expected=comparison.proof&&createHash('sha256').update(comparison.proof.digestInput).digest('hex');
    if(!expected||expected!==command.artifact)throw new BoardConflict('claim_comparison_not_certified');
+   if(verifyLineage&&comparison.decision==='adjudicated_preview'){
+    const report=journal.events.findLast(x=>x.command?.task===command.task&&x.command.type==='reported'&&
+      x.command.fence===command.fence&&x.command.artifact===command.artifact);
+    if(!report||report.subject!==binding.decision.worker||report.command.receipt!==binding.decision.receipt)
+     throw new BoardConflict('claim_comparison_not_certified');
+   }
   }
   const result=decide(journal,decision);
   if(!result.event)return {...result,committed:false};

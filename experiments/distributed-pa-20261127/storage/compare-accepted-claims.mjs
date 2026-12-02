@@ -15,7 +15,7 @@ const accepted=(raw,pin)=>{
  if(!Number.isSafeInteger(value)||value<0)return null;
  return Object.freeze(Object.fromEntries([...fields,'value'].map(k=>[k,val(raw,k)])));
 };
-export function compareAcceptedClaims({pin,left,right,decision}={}){
+export function compareAcceptedClaims({pin,left,right,decision,verifyLineage}={}){
  if(!id(val(pin,'owner'))||!id(val(pin,'claim'))||!sha(val(pin,'policy'))||
   !Number.isSafeInteger(val(pin,'epoch'))||val(pin,'epoch')<1)return state('not_visible');
  if(!left||!right)return state('waiting_for_accepted_sources');
@@ -27,8 +27,11 @@ export function compareAcceptedClaims({pin,left,right,decision}={}){
  // Same exact accepted report references are included to prevent a later
  // report (even with the same numeric value) reusing an earlier decision.
  const reports=[a.artifact,b.artifact].sort();if(reports[0]===reports[1])return state('independence_not_verified');
+ const bind=items=>verifyLineage===undefined?[]:verifyLineage(pin,items);
+ const pairLineage=bind([left,right]);
+ if(!pairLineage)return state('independence_not_verified');
  const next=values=>JSON.stringify([val(pin,'owner'),val(pin,'epoch'),val(pin,'claim'),val(pin,'policy'),a.unit,...[a,b].sort((x,y)=>x.artifact.localeCompare(y.artifact)).map(x=>[x.artifact,x.basis,x.source,x.worker,x.seat,x.receipt,x.value]),...values]);
- if(a.value===b.value)return state('corroborated_preview',{digestInput:next(['corroborated',a.value]),value:a.value,unit:a.unit});
+ if(a.value===b.value)return state('corroborated_preview',{digestInput:next(['corroborated',a.value,...pairLineage]),value:a.value,unit:a.unit});
  if(!decision)return state('contradictory_hold');
  // This assertion is supplied by the verified journal host, not by a worker or a provider.
  // A third independent accepted source must agree with exactly one of the two readings.
@@ -39,5 +42,7 @@ export function compareAcceptedClaims({pin,left,right,decision}={}){
     binding[0]!==reports[0]||binding[1]!==reports[1]||
     [a,b].some(y=>['artifact','basis','source','worker','seat','receipt'].some(k=>c[k]===y[k]))||
     (c.value!==a.value&&c.value!==b.value))return state('contradictory_hold');
- return state('adjudicated_preview',{digestInput:next(['adjudicated',c.artifact,c.value]),value:c.value,unit:c.unit});
+ const thirdLineage=bind([left,right,decision]);
+ if(!thirdLineage)return state('contradictory_hold');
+ return state('adjudicated_preview',{digestInput:next(['adjudicated',c.artifact,c.value,...thirdLineage]),value:c.value,unit:c.unit});
 }
