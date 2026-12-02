@@ -1,0 +1,31 @@
+import test from 'node:test';
+import A from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {compileFieldEvidence} from '../storage/field-claim-evidence.mjs';
+const h=k=>createHash('sha256').update(k).digest('hex');
+const ref=(to,role='supports',claim='count')=>({to,role,claim});
+const node=(key,refs=[],opts={})=>({key,claim:'count',locator:'section-'+key,origin:null,value:null,artifact:null,refs,...opts});
+const a=node('a',[],{origin:h('primary-a')}),b=node('b',[],{origin:h('primary-b')});
+const s=node('summary',[ref('a')]),r=node('report',[ref('summary'),ref('b','background')],{artifact:h('result'),value:17});
+const trace={key:'report',claim:'count',artifact:h('result'),value:17};
+test('transitive supports determine this claim; reordered graph remains the same',()=>{
+ const g=compileFieldEvidence({nodes:[a,b,s,r]});
+ A.deepEqual(g.trace(trace),[h('primary-a')]);
+ A.equal(g.digest,compileFieldEvidence({nodes:[{...r,refs:[...r.refs].reverse()},s,b,a]}).digest);
+ A.equal(g.trace({...trace,value:18}),null);A.equal(g.trace({...trace,artifact:h('other')}),null);
+ const changed={...r,refs:[ref('b'),ref('summary','background')]};
+ const next=compileFieldEvidence({nodes:[a,b,s,changed]});
+ A.deepEqual(next.trace(trace),[h('primary-b')]);A.notEqual(next.digest,g.digest);
+ const where=compileFieldEvidence({nodes:[{...a,locator:'section-another'},b,s,r]});
+ A.notEqual(where.digest,g.digest);
+});
+test('missing or repeated nodes, wrong-field supports and cycles cannot supply evidence',()=>{
+ A.equal(compileFieldEvidence({nodes:[a,s,r]}),null);
+ A.equal(compileFieldEvidence({nodes:[a,b,s,r,r]}),null);
+ const cyc=compileFieldEvidence({nodes:[a,b,{...s,refs:[ref('report')]},r]});
+ A.equal(cyc.trace(trace),null);
+ const wrong=compileFieldEvidence({nodes:[a,b,s,{...r,refs:[ref('b','supports','different'),ref('a','background')]}]});
+ A.equal(wrong.trace(trace),null);
+ const wrongTarget=compileFieldEvidence({nodes:[a,{...b,claim:'different'},s,{...r,refs:[ref('b')]}]});
+ A.equal(wrongTarget.trace(trace),null);
+});

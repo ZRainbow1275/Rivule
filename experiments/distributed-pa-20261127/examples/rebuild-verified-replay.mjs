@@ -13,6 +13,7 @@ for(const [file,pattern,marker,target,count] of [
  ['langflow-isolated-readback','Langflow deployment changed replay','RIVULE_LANGFLOW_BOARD_REPLAY','langflow-isolation',4],
  ['agno-a2a-checkpoint-receipt','same-name Agno account replacement','RIVULE_AGNO_STATUS_REPLAY','agno-status',4],
  ['cross-seat-claims','cross-seat contradiction','RIVULE_CROSS_SEAT_REPLAY','cross-seat-claims',4],
+ ['cross-seat-claims','with verified field lineage','RIVULE_FIELD_REPLAY','field-claims',4],
  ['coze-deployment-board-replay','Coze lifecycle board replay','RIVULE_COZE_DEPLOYMENT_REPLAY','coze-deployment',4],
  ['windmill-board-fixture','Windmill read visibility replay','RIVULE_WINDMILL_BOARD_REPLAY','windmill-board',4],
  ['dify-board-fixture','original Dify pause','RIVULE_DIFY_REPLAY','dify',5],

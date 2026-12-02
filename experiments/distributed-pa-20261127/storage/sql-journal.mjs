@@ -20,7 +20,8 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
  if(claimComparisonFixture!==undefined&&(!valid(claimComparisonFixture?.scope)||
     !valid(claimComparisonFixture?.task)||typeof claimComparisonFixture.resolve!=='function'))
   throw new TypeError('pinned claim comparison fixture required');
- const verifyLineage=claimComparisonFixture?.issuerRegistry===undefined?undefined:buildClaimLineageVerifier(claimComparisonFixture.issuerRegistry);
+ const verifyLineage=claimComparisonFixture?.issuerRegistry===undefined?undefined:buildClaimLineageVerifier(claimComparisonFixture.issuerRegistry,{requireFieldGraph:claimComparisonFixture.requireFieldGraph===true});
+ if(claimComparisonFixture?.requireFieldGraph===true&&!verifyLineage)throw new TypeError('field graph requires review issuers');
  const mcpSkillAuthority=Symbol('offline-mcp-skill-host');
  const resolver=reviewedDispatch?.resolve;
  const resultResolver=reviewedDispatch?.resolveMockResult;
@@ -56,7 +57,7 @@ export function makeSqlJournal({sql,transactionSync,reviewedDispatch,difyFixture
   const scope=journal.scope;
   if(claimComparisonFixture?.scope===scope&&claimComparisonFixture.task===command?.task&&command.type==='accept'){
    const binding=claimComparisonFixture.resolve(journal);
-   const comparison=compareAcceptedClaims({...binding,pin:verifyLineage?{...binding?.pin,scope}:binding?.pin,verifyLineage});
+   const comparison=compareAcceptedClaims({...binding,pin:verifyLineage?{...binding?.pin,scope}:binding?.pin,verifyLineage:verifyLineage&&((pin,items)=>verifyLineage(pin,items,binding?.fieldGraph))});
    const expected=comparison.proof&&createHash('sha256').update(comparison.proof.digestInput).digest('hex');
    if(!expected||expected!==command.artifact)throw new BoardConflict('claim_comparison_not_certified');
    if(verifyLineage&&comparison.decision==='adjudicated_preview'){

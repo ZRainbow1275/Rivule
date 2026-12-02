@@ -28,21 +28,23 @@ try{
  for(const [width,height] of [[1180,800],[390,844],[320,730]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
   await send('Page.navigate',{url});
-  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length===32)').catch(()=>false);k++)
+  for(let k=0;k<35&&!await js('Boolean(document.querySelector("#scenario")?.options.length===33)').catch(()=>false);k++)
     await new Promise(r=>setTimeout(r,40));
   const scenes=await js('[...document.querySelector("#scenario").options].map(x=>x.value)');
-  assert.equal(scenes.length,32);
+  assert.equal(scenes.length,33);
   const choose=k=>js(`(()=>{const s=document.querySelector("#scenario");s.value=${JSON.stringify(k)};s.dispatchEvent(new Event("change",{bubbles:true}));return s.value;})()`);
-  assert.equal(await choose('conflict'),'conflict');
+  for(const scene of ['conflict','field-claims']){
+  assert.equal(await choose(scene),scene);
   const x=['17 个入口','19 个入口'];
-  const expected=[[...x,'结论冲突','可以开始','仍锁定'],[...x,'结论冲突','已验收','仍锁定'],[...x,'旧对账已弃用','已验收','仍锁定'],[...x,'已核定为 17','已验收','可以开始']];
+  const expected=[[...x,'结论冲突','可以开始','仍锁定'],[...x,'结论冲突','已验收','仍锁定'],[...x,scene==='field-claims'?'间接转引，共用原件':'旧对账已弃用','已验收','仍锁定'],[...x,'已核定为 17','已验收','可以开始']];
   for(const i of [0,1,2,3,2,0,3]){
    await tap('#steps button:nth-child('+(i+1)+')');
    const o=await js(`({values:[...document.querySelectorAll("#conflict-rail strong")].map(x=>x.textContent),pressed:[...document.querySelectorAll("#steps button")].map(x=>x.getAttribute("aria-pressed")),width:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,detail:document.querySelector("#conflict-rail article:last-child small, #conflict-rail .sync-tile:last-child small:last-child").textContent})`);
    assert.deepEqual(o.values,expected[i]);assert.equal(o.pressed.indexOf('true'),i);assert.equal(o.pressed.filter(x=>x==='true').length,1);assert.equal(o.width,o.client);assert.match(o.detail,i===3?/原件与对账已绑定/:/甲乙各派一次/);assert.equal(await js('document.querySelectorAll("#conflict-arena a,#conflict-arena input,#conflict-arena button").length'),0);
   }
-  for(const k of scenes){assert.equal(await choose(k),k);assert.equal(await js('document.documentElement.scrollWidth===document.documentElement.clientWidth'),true);if(k!=='conflict')assert.equal(await js('document.querySelector("#conflict-rail").children.length'),0);}
-  reports.push({width,height,scenes:scenes.length,nativeClicks:7});
+  }
+  for(const k of scenes){assert.equal(await choose(k),k);assert.equal(await js('document.documentElement.scrollWidth===document.documentElement.clientWidth'),true);if(!['conflict','field-claims'].includes(k))assert.equal(await js('document.querySelector("#conflict-rail").children.length'),0);}
+  reports.push({width,height,scenes:scenes.length,nativeClicks:14});
  }
  const bad=events.filter(x=>x.method==='Runtime.exceptionThrown'||(x.method==='Network.requestWillBeSent'&&!x.params.request.url.startsWith('file:')));
  assert.deepEqual(bad,[]);console.log(JSON.stringify({reports,externalRequests:0,uncaughtErrors:0}));

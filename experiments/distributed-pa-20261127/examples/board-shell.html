@@ -56,6 +56,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <option value="nod">Nod：更正后，旧的确认还算数吗？</option>
 <option value="gumloop">Gumloop：原单出了队列，就算做完了吗？</option>
 <option value="conflict">两份材料都验收了，为什么还不能合稿？</option>
+<option value="field-claims">换了来源名称，为什么仍是同一份证据？</option>
 <option value="coze">扣子：刷新看板会让任务继续跑吗？</option>
 <option value="agno">Agno：同名账号换了，原回执还算数吗？</option>
 <option value="windmill">Windmill：有派工回执，为什么查不到原单？</option>
@@ -85,7 +86,7 @@ select{max-width:100%;font:inherit;color:var(--ink);background:var(--bg);border:
 <section id="region-arena" hidden><h2>跨区只显示任务状态</h2><div id="region-rail" class="sync-rail" aria-label="跨区席位所见、独立简报与合稿"></div></section>
 <section id="nod-arena" hidden><h2>更正只替换原任务的等待</h2><div id="nod-rail" class="sync-rail" aria-label="原任务、独立简报与合稿"></div></section>
 <section id="gumloop-arena" hidden><h2>排队、进入会话、执行完成，是三件事</h2><div id="gumloop-rail" class="sync-rail" aria-label="原单证据、独立简报与合稿"></div></section>
-<section id="conflict-arena" hidden><h2>同一口径，两份原件</h2><div id="conflict-rail" class="sync-rail" aria-label="两份来源、独立核对、并行工作和合稿"></div></section>
+<section id="conflict-arena" hidden><h2>同一口径，两份原件</h2><p id="field-chain" class="footer" hidden></p><div id="conflict-rail" class="sync-rail" aria-label="两份来源、独立核对、并行工作和合稿"></div></section>
 <section id="coze-arena" hidden><h2>看板刷新与原端保活分开</h2><div id="coze-rail" class="sync-rail" aria-label="扣子原单、独立任务和合稿"></div></section>
 <section id="agno-arena" hidden><h2>同名账号，不能接管旧查询</h2><div id="agno-rail" class="sync-rail" aria-label="Agno 原任务、独立交付和合稿状态"></div></section>
 <section id="windmill-arena" hidden><h2>有回执，先查原单</h2><div id="windmill-rail" class="sync-rail" aria-label="原单可见性、独立任务与合稿"></div></section>
@@ -166,6 +167,7 @@ const tracks={
  region:{phases:verifiedRegionStatusReplay,labels:['默认隐藏','原区待确认','简报先验收','撤回查看权','原结果待验收'],regionOnly:true,defaultStep:0},
  nod:{phases:verifiedNodCorrectionReplay,labels:['原会话待确认','更正待送达','旧确认失效','本轮回答完成','原结果待验'],nodOnly:true,defaultStep:0},
  gumloop:{phases:verifiedGumloopQueueReplay,labels:['原单排队','原单不在队列','会话有原单','两处都看到'],gumloopOnly:true,defaultStep:0},
+ 'field-claims':{phases:verifiedFieldClaimsReplay,labels:['核对两份原件','并行任务照常','识别间接转引','以独立原件复核'],conflictOnly:true,fieldClaims:true,defaultStep:0},
  conflict:{phases:verifiedCrossSeatClaimsReplay,labels:['发现分歧','独立项交付','拒绝旧对账','验收新对账'],conflictOnly:true,defaultStep:0},
  coze:{phases:verifiedCozeDeploymentReplay,labels:['刷新看板','单次核查','同址换部署','冷重开'],cozeOnly:true,defaultStep:0},
  agno:{phases:verifiedAgnoStatusReplay,labels:['原端待补充','独立任务先验收','同名账号换了','原单完成待验'],agnoOnly:true,defaultStep:0},
@@ -567,6 +569,12 @@ function renderGumloop(f,i){
   railTile('独立简报',f.peer==='accepted'?'已验收':'可以开始','由另一席位处理','steady'),
   railTile('合稿','仍锁定','原单只派 '+f.begins+' 次 · 等实际结果','lag'));
 }
+const fieldConflicts=[
+ '原始登记 A 写 17，独立登记 C 写 19。两份原件都保留，合稿先暂停。',
+ '不涉及这个数字的任务已经验收。看板只暂停依赖该数字的合稿。',
+ '复核报告同时引用 A 和 B。数字经摘要转引 A；B 只作背景。这次不能算第三份证据。',
+ '新的复核指向独立登记 B 的具体条目，同口径直接支持 17，且对的是当次这两份原件。合稿可以开始。'
+];
 const claimConflicts=[
  '两席按同一口径分别报 17 和 19。先保留两份原件，不在合稿里选一个数。',
  '无关的独立任务已经交付。它可以先继续，合稿仍等这两份来源的对账。',
@@ -576,12 +584,18 @@ const claimConflicts=[
 function renderConflict(f,i){
  $('lanes').hidden=true;$('access-lock').hidden=true;
  $('clock').textContent='离线演练 · '+String(i+1)+'/'+track.phases.length;
- $('caption').textContent=claimConflicts[i];
- const ready=f.merge==='ready';
+ $('caption').textContent=(track.fieldClaims?fieldConflicts:claimConflicts)[i];
+ const ready=f.merge==='ready',field=$('field-chain');
+ field.hidden=!track.fieldClaims;field.textContent=track.fieldClaims?[
+  '登记 A → 17　｜　登记 C → 19',
+  '独立任务 → 已验收　｜　争议数字 → 待复核',
+  '登记 A → 摘要 → 复核中的 17　｜　登记 B → 背景',
+  '登记 B → 独立条目 → 复核中的 17　｜　绑定 A / C 两份原件'
+ ][i]:'';
  $('conflict-rail').replaceChildren(
-  railTile('来源甲','17 个入口','原件已验收','steady'),
-  railTile('来源乙','19 个入口','原件已验收','steady'),
-  railTile('事实对账',ready?'已核定为 17':f.decision==='stale_adjudication_discarded'?'旧对账已弃用':'结论冲突',ready?'第三份独立来源已验收':'两份原件保留',ready?'steady':'lag'),
+  railTile(track.fieldClaims?'原始登记 A':'来源甲','17 个入口','原件已验收','steady'),
+  railTile(track.fieldClaims?'独立登记 C':'来源乙','19 个入口','原件已验收','steady'),
+  railTile('事实对账',ready?'已核定为 17':f.decision==='stale_adjudication_discarded'?'旧对账已弃用':f.decision==='shared_field_rejected'?'间接转引，共用原件':'结论冲突',ready?'第三份独立来源已验收':f.decision==='shared_field_rejected'?'B 只提供背景':'两份原件保留',ready?'steady':'lag'),
   railTile('独立任务',f.independent==='accepted'?'已验收':'可以开始','不依赖本次对账','steady'),
   railTile('合稿',ready?'可以开始':'仍锁定',ready?'原件与对账已绑定':'甲乙各派一次 · 等有效对账',ready?'steady':'lag'));
 }

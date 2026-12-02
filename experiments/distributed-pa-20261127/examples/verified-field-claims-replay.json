@@ -1,0 +1,30 @@
+[
+  {
+    "decision": "two_originals_compared",
+    "merge": "blocked",
+    "review": "ready",
+    "independent": "ready",
+    "originalRuns": 2
+  },
+  {
+    "decision": "independent_task_accepted",
+    "merge": "blocked",
+    "review": "ready",
+    "independent": "accepted",
+    "originalRuns": 2
+  },
+  {
+    "decision": "shared_field_rejected",
+    "merge": "blocked",
+    "review": "reported",
+    "independent": "accepted",
+    "originalRuns": 2
+  },
+  {
+    "decision": "independent_field_accepted",
+    "merge": "ready",
+    "review": "accepted",
+    "independent": "accepted",
+    "originalRuns": 2
+  }
+]
