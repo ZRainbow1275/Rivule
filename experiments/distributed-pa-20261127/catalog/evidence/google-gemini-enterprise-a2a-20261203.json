@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-03",
+  "records": [
+    {
+      "id": "google-gemini-enterprise-registry-a2a",
+      "name": "Gemini 企业版 · Agent Registry A2A",
+      "product_kind": "workspace_agent",
+      "route": "watch",
+      "verified_contract_zh": "Registry 调用指南列代理的 Agent 卡与消息发送、流式消息。独立 Discovery Engine 方法参考另列原任务查询；不要把聊天返回的 contextId 当任务 ID，或假设所有已登记代理都支持同一组方法。",
+      "activation_gate_zh": "观察项：先核验指定租户、代理绑定、原任务回执和查询授权。文档列出的 OAuth scope 并非只读范围，不拿 Registry 查看权限当原单读取许可；不尝试真实派工。",
+      "market_or_residency": "Google Cloud 企业租户；项目地点、调用代理、下游 Agent 处理地分别核验。",
+      "documented_market": "企业版已登记的 A2A 代理，与个人 Gemini Tasks、Gemini Deep Research 和直接部署的 Agent Runtime 分开。",
+      "sources": [
+        "https://docs.cloud.google.com/gemini/enterprise/docs/invoke-agent-a2a",
+        "https://docs.cloud.google.com/gemini/enterprise/docs/reference/rest/v1/projects.locations.collections.engines.assistants.agents.a2a.v1.tasks/get",
+        "https://docs.cloud.google.com/gemini/enterprise/docs/reference/rpc/a2a.v1"
+      ]
+    }
+  ]
+}

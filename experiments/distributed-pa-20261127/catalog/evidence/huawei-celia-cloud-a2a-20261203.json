@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-03",
+  "records": [
+    {
+      "id": "cn-huawei-celia-cloud-a2a",
+      "name": "小艺开放平台 · 云 A2A（小艺调用第三方）",
+      "product_kind": "platform",
+      "route": "watch",
+      "verified_contract_zh": "小艺是客户端，调用开发者注册的云端 Agent。开发者端用 SSE 回传任务进度、澄清和结果；协议表列出取消、清理上下文和异步通知，未列独立原任务查询。",
+      "activation_gate_zh": "只登记入口方向。若要试，先确认专用测试项目、服务端鉴权和公开文本范围；不能用小艺会话标识作为 Rivule 执行回执，也不在断线后替用户重发。",
+      "market_or_residency": "中国开发者平台；远端 Agent 实际处理地与留存取决于开发者部署，需单独核验。",
+      "documented_market": "云 A2A 接入是把第三方能力提供给小艺。消费者小艺、端 A2A 与 Skill 分发不共用本路由。",
+      "sources": [
+        "https://developer.huawei.com/consumer/cn/doc/service/platform-concepts-0000002625401382/",
+        "https://developer.huawei.com/consumer/cn/doc/service/agent2agent-comments-0000002733438608/",
+        "https://developer.huawei.com/consumer/cn/doc/service/cloud-a2a-quickstart-0000002762825847/"
+      ]
+    }
+  ]
+}
