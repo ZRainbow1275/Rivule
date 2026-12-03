@@ -47,11 +47,12 @@ test('read longer than freshness deadline is held without parsing content even i
  const open=withFile(t),{f}=open();f.register(qq);
  const x=connect(f,qq,'dsh',ds);
  const pre=x.issue(90);A.equal(x.accept(pre,record('RUNNING'),90),'stored');const ready=f.claim(qq,90);
- const q=f.reserveRead(qq,100);
+ const q=x.issue(100);
  A.equal(f.take(qq,ready.ticket,110).status,'checking_source');
  A.equal(f.take(qq,ready.ticket,131).status,'needs_fresh_read');
  let reads=0;
- A.equal(f.settleRead(qq,q,131,()=>{reads++;return 'provider_done_review_required';}),'held_without_source');
+ const late=new Proxy(record('COMPLETED',2).body,{getOwnPropertyDescriptor(o,k){reads++;return Reflect.getOwnPropertyDescriptor(o,k);}});
+ A.equal(x.accept(q,{transport:200,provenNode:ds.node,body:late},131),'held_without_source');
  A.equal(reads,0);
  A.equal(f.take(qq,ready.ticket,131).status,'not_authorized');
  A.equal(f.claim(qq,131).status,'needs_fresh_read');
@@ -77,4 +78,60 @@ test('a later authorized read starts before notification delivery; ambiguous old
  A.equal(f.claim(qq,104).status,'reconcile_existing_claim');
  A.equal(f.settle(qq,row.ticket,'unknown'),'reconcile_existing_claim');
  A.equal(f.take(qq,row.ticket,104).status,'not_authorized');
+});
+
+test('a rebuilt observer cannot bind the same DSH grant to a different original or peer',t=>{
+ const open=withFile(t),a=open();a.f.register(qq);
+ const x=connect(a.f,qq,'dsh',ds),q=x.issue(100);
+ A.equal(x.accept(q,record('RUNNING'),100),'stored');a.close();
+ const b=open();
+ for(const changed of [{delegation:'fixture-other-original'},{peer:'fixture-other-peer'},{node:'fixture-other-node'},{route:'DIRECT'}]){
+  const wrong=connect(b.f,qq,'dsh',{...ds,...changed});A.equal(wrong.issue(101),null);
+ }
+ A.equal(b.f.reserveRead(qq,101),null,'a raw reservation cannot take over a pinned provider grant');
+ const live=connect(b.f,qq,'dsh',ds),next=live.issue(101);A.equal(next.local.readSequence,2);
+ A.equal(live.accept(next,record('COMPLETED',2),102),'stored');
+ const row=b.db.prepare('SELECT source_pin FROM stage_room').get();
+ A.match(row.source_pin,/^[a-f0-9]{64}$/);
+ A.doesNotMatch(JSON.stringify(b.db.prepare('SELECT * FROM stage_room').all()),/fixture-same-original|fixture-src-node|fixture-peer-node/);
+});
+test('same-region provider type or OpenClaw original and context cannot overwrite current authorization',t=>{
+ const open=withFile(t),{f}=open();f.register(dc);
+ const keep=connect(f,dc,'openclaw',oa),q=keep.issue(100);
+ for(const changed of [{context:'fixture-other-context'},{task:'fixture-other-task'},{instance:'fixture-other-instance'},{peer:'fixture-other-peer'}]){
+  A.equal(connect(f,dc,'openclaw',{...oa,...changed}).issue(101),null);
+ }
+ A.equal(connect(f,dc,'dsh',{...ds,region:'intl'}).issue(101),null);
+ A.equal(keep.accept(q,response(q,'TASK_STATE_COMPLETED',101),101),'stored');
+ const out=f.claim(dc,102);A.match(f.take(dc,out.ticket,102).text,/待验收/);
+});
+test('even the current read ticket needs its pinned source before running its decoder',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ const keep=connect(f,qq,'dsh',ds),q=keep.issue(100);
+ let reads=0;
+ for(const pin of [null,'0'.repeat(64)]){
+  A.equal(f.settleRead(qq,q.local.receipt,101,()=>{reads++;return 'provider_failed';},pin),'not_authorized');
+ }
+ A.equal(reads,0);
+ A.equal(keep.accept(q,record('COMPLETED',2),101),'stored');
+});
+test('an explicit new grant can bind a new provider task without inheriting old source or stage',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ const x=connect(f,qq,'dsh',ds),q=x.issue(100);
+ A.equal(x.accept(q,record('COMPLETED',2),101),'stored');
+ const newGrant={...qq,grant:2,epoch:2},newSource={...ds,epoch:2,delegation:'fixture-new-original'};
+ A.equal(f.register(newGrant),'registered');
+ A.equal(x.issue(102),null);
+ const p=connect(f,newGrant,'dsh',newSource), fresh=p.issue(103);
+ const r=record('RUNNING',1);r.body.delegationId=newSource.delegation;
+ A.equal(p.accept(fresh,r,103),'stored');
+ A.match(f.take(newGrant,f.claim(newGrant,104).ticket,104).text,/最近记录为执行中/);
+});
+test('legacy unbound status remains readable but cannot be inherited by a newly pinned task',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ A.equal(f.observe({...qq,proof:'own_source_read',revision:1,seen:100,stage:'provider_failed'},100),'stored');
+ const p=connect(f,qq,'dsh',ds);
+ A.equal(p.issue(101),null);
+ const notice=f.claim(qq,101);
+ A.equal(f.take(qq,notice.ticket,101).text,'研究：执行未完成');
 });

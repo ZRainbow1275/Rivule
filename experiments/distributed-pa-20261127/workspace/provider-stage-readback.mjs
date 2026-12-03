@@ -1,4 +1,5 @@
 // Readback-to-room adapter. Local fixtures only; no router, sender, or provider transport.
+import {createHash} from 'node:crypto';
 import {createNativeReadbackLab} from '../adapter/dsh-native-readback-lab.mjs';
 import {openRetainedTaskFixture} from '../adapter/openclaw-retained-task-fixture.mjs';
 const own=(v,k)=>v&&typeof v==='object'?Object.getOwnPropertyDescriptor(v,k)?.value:undefined;
@@ -19,9 +20,12 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
     !['domestic','intl'].includes(target.region)||binding.region!==(kind==='openclaw'?'fixture-'+target.region:target.region)||binding.epoch!==target.epoch||!['qq','discord'].includes(target.channel))
   throw TypeError('separate same-region fixture authorization required');
  const adapter=kind==='dsh'?createNativeReadbackLab(binding):openRetainedTaskFixture(binding);
+ // Fixed order from providerFields binds kind, source, task and context without
+ // persisting the raw native reference in the room outbox.
+ const pin=createHash('sha256').update(JSON.stringify([kind,...providerFields[kind].map(k=>binding[k])])).digest('hex');
  let seq=initialReadSequence,latest=null;
  function issue(at){
-  const receipt=durable?fence.reserveRead(target,at):null;
+  const receipt=durable?fence.reserveRead(target,at,pin):null;
   if(durable&&!receipt)return null;
   const n=receipt?.revision??seq+1;if(!nat(n))throw RangeError('read sequence exhausted');
   seq=n;latest=Object.freeze({readSequence:seq,receipt});
@@ -48,7 +52,7 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
   }
   return stage;
   };
-  if(receipt)return fence.settleRead(target,receipt,at,project);
+  if(receipt)return fence.settleRead(target,receipt,at,project,pin);
   const stage=project();
   return fence.observe({...target,revision:n,seen:at,
    proof:stage===null?'own_source_unavailable':'own_source_read',stage},at);

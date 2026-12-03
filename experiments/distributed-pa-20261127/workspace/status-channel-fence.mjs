@@ -12,6 +12,7 @@ const stages=new Map([
 ]);
 const labels=new Map([['prepare','准备'],['research','研究'],['review','复核']]);
 const maxAge=30;
+const sourceDigest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const terminalStates=new Set(['provider_done_review_required','provider_failed','provider_cancelled']);
 export function openStatusFence(db){
  tx(()=>{
@@ -20,7 +21,7 @@ export function openStatusFence(db){
   region TEXT NOT NULL, label TEXT NOT NULL, channel TEXT NOT NULL, room TEXT NOT NULL, scope TEXT NOT NULL,
   grant INTEGER NOT NULL, active INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
   stage TEXT, seen INTEGER, outgoing TEXT, last_state TEXT, terminal_stage TEXT,
-  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT);
+  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT, source_pin TEXT);
  CREATE TABLE IF NOT EXISTS stage_claim (
   lane TEXT NOT NULL, grant INTEGER NOT NULL, revision INTEGER NOT NULL,
   ticket TEXT NOT NULL UNIQUE, state TEXT NOT NULL, stage TEXT NOT NULL,
@@ -30,7 +31,7 @@ export function openStatusFence(db){
   db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_cancelled')");
  }
  const existing=new Set(db.prepare('PRAGMA table_info(stage_room)').all().map(c=>c.name));
- for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT'])
+ for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT'])
   if(!existing.has(spec.split(' ')[0]))db.exec('ALTER TABLE stage_room ADD COLUMN '+spec);
  });
  const get=id=>db.prepare('SELECT * FROM stage_room WHERE lane=?').get(id);
@@ -55,7 +56,7 @@ export function openStatusFence(db){
    exec(`INSERT INTO stage_room(lane,owner,work,epoch,region,label,channel,room,scope,grant,active)
     VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(lane) DO UPDATE SET work=excluded.work,epoch=excluded.epoch,
     region=excluded.region,label=excluded.label,channel=excluded.channel,room=excluded.room,scope=excluded.scope,
-    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL`,
+    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL,source_pin=NULL`,
     lane,owner,work,epoch,region,label,channel,room,scope,grant);
    return 'registered';
   });
@@ -71,14 +72,17 @@ export function openStatusFence(db){
    return 'revoked';
   });
  }
- function reserveRead(target,now){
-  const lane=own(target,'lane');if(!id(lane)||!nat(now))return null;
+ function reserveRead(target,now,pin=null){
+  const lane=own(target,'lane');if(!id(lane)||!nat(now)||pin!==null&&!sourceDigest(pin))return null;
   return tx(()=>{
    const r=get(lane);if(!delivery(r,target)||now<(r.poll_at??r.seen??0))return null;
+   // A grant admits one exact provider task. Old unbound results have
+   // unknown provenance and cannot become results of the newly pinned task.
+   if(r.source_pin!==null?r.source_pin!==pin:pin!==null&&(r.revision!==0||r.outgoing!==null))return null;
    const revision=Math.max(r.revision,r.poll_issued??0)+1;
    if(!nat(revision))return null;
    const nonce=randomBytes(16).toString('hex');
-   exec('UPDATE stage_room SET poll_issued=?,poll_at=?,poll_token=? WHERE lane=?',revision,now,saveHash([nonce]),lane);
+   exec('UPDATE stage_room SET poll_issued=?,poll_at=?,poll_token=?,source_pin=? WHERE lane=?',revision,now,saveHash([nonce]),pin,lane);
    return Object.freeze({revision,started:now,nonce});
   });
  }
@@ -107,15 +111,16 @@ export function openStatusFence(db){
    return storeStage(r,revision,stage,seen,absent);
   });
  }
- function settleRead(target,ticket,now,project){
+ function settleRead(target,ticket,now,project,pin=null){
   const lane=own(target,'lane'),{revision,started,nonce}=read(ticket,['revision','started','nonce']);
   if(!id(lane)||!nat(now)||!nat(revision)||!nat(started)||typeof nonce!=='string'||
-     !/^[a-f0-9]{32}$/.test(nonce)||typeof project!=='function')return 'unverified';
+     !/^[a-f0-9]{32}$/.test(nonce)||typeof project!=='function'||pin!==null&&!sourceDigest(pin))return 'unverified';
   return tx(()=>{
    const r=get(lane);
    if(!delivery(r,target))return 'not_authorized';
    if(r.poll_token===null||revision<=r.revision||revision!==r.poll_issued||started!==r.poll_at||
       saveHash([nonce])!==r.poll_token)return 'older_poll';
+   if(r.source_pin!==pin)return 'not_authorized';
    if(now<started)return 'unverified';
    if(now-started>maxAge)return storeStage(r,revision,null,started,true);
    // Only trusted, synchronous adapter code is passed here. Recheck the
