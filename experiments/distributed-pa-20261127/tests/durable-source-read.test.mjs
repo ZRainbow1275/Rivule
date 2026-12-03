@@ -1,0 +1,80 @@
+import test from 'node:test';import A from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';import {tmpdir} from 'node:os';
+import {openStatusFence} from '../workspace/status-channel-fence.mjs';
+import {openDurableProviderStageProjection as connect} from '../workspace/provider-stage-readback.mjs';
+const qq={lane:'fixture-qq',owner:'fixture-owner',work:'fixture-work-a',epoch:1,region:'domestic',
+ destRegion:'domestic',label:'research',channel:'qq',room:'fixture-qq-room',scope:'fixture-qq-scope',grant:1};
+const ds={node:'fixture-src-node',peer:'fixture-peer-node',delegation:'fixture-same-original',route:'RELAY',region:'domestic',epoch:1};
+const dc={...qq,lane:'fixture-dc',work:'fixture-work-b',region:'intl',destRegion:'intl',channel:'discord',room:'fixture-dc-room',scope:'fixture-dc-scope'};
+const oa={instance:'fixture-claw',peer:'fixture-peer',task:'fixture-task',context:'fixture-context',region:'fixture-intl',epoch:1};
+const record=(status,revision=1)=>({transport:200,provenNode:ds.node,body:{found:true,direction:'OUTGOING',peerNodeId:ds.peer,
+ delegationId:ds.delegation,status,deliveryStatus:'RECEIVED_BY_NODE',revision}});
+const response=(q,state,at)=>({transport:200,binding:oa,body:{jsonrpc:'2.0',id:q.native.requestId,
+ result:{id:oa.task,contextId:oa.context,status:{state,timestamp:new Date(at*1000).toISOString()}}}});
+function withFile(t){
+ const path=mkdtempSync(join(tmpdir(),'rv-read-fence-')),dbPath=join(path,'board.db');
+ t.after(()=>rmSync(path,{force:true,recursive:true}));
+ const open=()=>{const db=new DatabaseSync(dbPath),f=openStatusFence(db);let closed=false;const close=()=>{if(!closed){closed=true;db.close();}};t.after(close);return {f,close,db};};
+ return open;
+}
+test('racing observer processes share one lane sequence; a losing terminal response never becomes local adapter truth',t=>{
+ const open=withFile(t),a=open(),b=open();
+ A.equal(a.f.register(qq),'registered');
+ const x=connect(a.f,qq,'dsh',ds),y=connect(b.f,qq,'dsh',ds);
+ const slow=x.issue(100),fast=y.issue(101);
+ A.equal(slow.local.readSequence,1);A.equal(fast.local.readSequence,2);
+ A.equal(x.accept(slow,record('COMPLETED',2),102),'older_poll');
+ A.equal(y.accept(fast,record('RUNNING'),102),'stored');
+ const next=x.issue(103);A.equal(next.local.readSequence,3);
+ A.equal(x.accept(next,record('RUNNING'),103),'stored');
+ const posted=a.f.claim(qq,104);
+ A.equal(b.f.take(qq,posted.ticket,104).text,'研究：最近记录为执行中');
+});
+test('cold restart issues a higher read; old callback cannot clear the fresh result',t=>{
+ const open=withFile(t),a=open();a.f.register(dc);
+ const x=connect(a.f,dc,'openclaw',oa),old=x.issue(100);
+ a.close();
+ const b=open(),y=connect(b.f,dc,'openclaw',oa),now=y.issue(103);
+ A.equal(now.local.readSequence,old.local.readSequence+1);
+ A.equal(y.accept(now,response(now,'TASK_STATE_COMPLETED',104),104),'stored');
+ let touched=0;
+ A.equal(b.f.settleRead(dc,old.local.receipt,105,()=>{touched++;return null;}),'older_poll');A.equal(touched,0);
+ const c=b.f.claim(dc,105);A.equal(b.f.take(dc,c.ticket,105).text,'研究：执行结束 · 待验收');
+});
+test('read longer than freshness deadline is held without parsing content even if it returns OK',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ const x=connect(f,qq,'dsh',ds);
+ const pre=x.issue(90);A.equal(x.accept(pre,record('RUNNING'),90),'stored');const ready=f.claim(qq,90);
+ const q=f.reserveRead(qq,100);
+ A.equal(f.take(qq,ready.ticket,110).status,'checking_source');
+ A.equal(f.take(qq,ready.ticket,131).status,'needs_fresh_read');
+ let reads=0;
+ A.equal(f.settleRead(qq,q,131,()=>{reads++;return 'provider_done_review_required';}),'held_without_source');
+ A.equal(reads,0);
+ A.equal(f.take(qq,ready.ticket,131).status,'not_authorized');
+ A.equal(f.claim(qq,131).status,'needs_fresh_read');
+});
+test('a room change or revoke fences the earlier receipt; another channel continues independently',t=>{
+ const open=withFile(t),{f,db}=open();f.register(qq);f.register(dc);
+ const lease=f.reserveRead(qq,100);
+ A.equal(f.settleRead({...qq,room:dc.room},lease,101,()=>{throw Error('do not read');}),'not_authorized');
+ A.equal(f.revoke(qq.lane,qq.owner,1),'revoked');
+ const r2={...qq,grant:2,epoch:2};A.equal(f.register(r2),'registered');const cur=f.reserveRead(r2,101);
+ A.equal(f.settleRead(r2,lease,101,()=>{throw Error('do not read');}),'older_poll');
+ A.equal(f.settleRead(r2,cur,102,()=>null),'held_without_source');
+ const v=connect(f,dc,'openclaw',oa),o=v.issue(104);
+ A.equal(v.accept(o,response(o,'TASK_STATE_WORKING',104),105),'stored');
+ A.equal(f.take(dc,f.claim(dc,105).ticket,105).text,'研究：最近记录为执行中');
+ A.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM stage_room').all()),new RegExp(lease.nonce));
+});
+test('a later authorized read starts before notification delivery; ambiguous older delivery remains on hold',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ const d=connect(f,qq,'dsh',ds),q=d.issue(100);A.equal(d.accept(q,record('RUNNING'),101),'stored');
+ const row=f.claim(qq,102);A.equal(f.take(qq,row.ticket,102).status,'offline_handoff');
+ const newRead=d.issue(103);A.equal(d.accept(newRead,{transport:403},104),'held_without_source');
+ A.equal(f.claim(qq,104).status,'reconcile_existing_claim');
+ A.equal(f.settle(qq,row.ticket,'unknown'),'reconcile_existing_claim');
+ A.equal(f.take(qq,row.ticket,104).status,'not_authorized');
+});

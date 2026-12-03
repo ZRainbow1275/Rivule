@@ -12,7 +12,7 @@ const nat=x=>Number.isSafeInteger(x)&&x>0;
 const targetFields=['lane','owner','work','epoch','region','scope','grant','channel','room'];
 const providerFields={dsh:['node','peer','delegation','route','region','epoch'],openclaw:['instance','peer','task','context','region','epoch']};
 const freeze=(k,v)=>Object.freeze(Object.fromEntries(k.map(n=>[n,own(v,n)])));
-export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,initialReadSequence=0){
+export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,initialReadSequence=0,durable=false){
  if(!Object.hasOwn(providerFields,kind)||!Number.isSafeInteger(initialReadSequence)||initialReadSequence<0)throw TypeError('invalid read sequence');
  const target=freeze(targetFields,targetArgs),binding=freeze(providerFields[kind],bindingArgs);
  if(!['lane','owner','work','scope','room'].every(k=>tag(target[k]))||!nat(target.epoch)||!nat(target.grant)||
@@ -20,15 +20,18 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
   throw TypeError('separate same-region fixture authorization required');
  const adapter=kind==='dsh'?createNativeReadbackLab(binding):openRetainedTaskFixture(binding);
  let seq=initialReadSequence,latest=null;
- function issue(){
-  const n=seq+1;if(!nat(n))throw RangeError('read sequence exhausted');
-  seq=n;latest=Object.freeze({readSequence:seq});
+ function issue(at){
+  const receipt=durable?fence.reserveRead(target,at):null;
+  if(durable&&!receipt)return null;
+  const n=receipt?.revision??seq+1;if(!nat(n))throw RangeError('read sequence exhausted');
+  seq=n;latest=Object.freeze({readSequence:seq,receipt});
   const native=kind==='openclaw'?adapter.issue():null;
   return Object.freeze({local:latest,native});
  }
  function accept(wrapper,e,at){
   if(!latest||own(wrapper,'local')!==latest)return 'older_poll';
-  const n=latest.readSequence;latest=null;
+  const {readSequence:n,receipt}=latest;latest=null;
+  const project=()=>{
   const t=own(e,'transport');
   let stage=null;
   if(kind==='dsh'&&t===200){
@@ -43,8 +46,18 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
    const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);
    if(out.connection==='original_task_read')stage=a2a.get(out.lastProviderState)??null;
   }
+  return stage;
+  };
+  if(receipt)return fence.settleRead(target,receipt,at,project);
+  const stage=project();
   return fence.observe({...target,revision:n,seen:at,
    proof:stage===null?'own_source_unavailable':'own_source_read',stage},at);
  }
  return Object.freeze({issue,accept});
+}
+
+// The composed read path should use durable reservation; the preceding
+// in-memory sequence remains for the original standalone observer tests.
+export function openDurableProviderStageProjection(fence,target,kind,binding){
+ return openProviderStageProjection(fence,target,kind,binding,0,true);
 }
