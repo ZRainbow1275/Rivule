@@ -1,0 +1,18 @@
+✔ WORKING is a provider record, not liveness or proof of approval (7.32925ms)
+✔ terminal completion with or without artifact still waits for independent delivery proof (0.652377ms)
+✔ task unavailable after retention keeps historical completion, never dispatches again (0.549362ms)
+✔ JSON-RPC busy with HTTP 200 only changes the affected read (0.476998ms)
+✔ same task ID with different peer, context or epoch cannot overwrite another lane (0.634973ms)
+✔ read ticket and protocol reply ID must match; SendMessage shape is not a read receipt (0.391857ms)
+✔ stale and contradictory replies cannot revive a completed original task (0.408307ms)
+✔ revocation or 403 invalidates the projection, and old callback cannot restore it (0.412165ms)
+✔ explicitly closed, false dates and accessors do not become state (0.566763ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 246.712686
+188 distinct routes catalogued; prior 187 rows identical; new A2A path observe-only

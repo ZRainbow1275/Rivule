@@ -205,6 +205,32 @@
     ]
   },
   {
+    "id": "openclaw-a2a-retained-task",
+    "name": "OpenClaw A2A · 原任务回读",
+    "type": "self-hosted",
+    "market": "both",
+    "reviewed": "2026-12-03",
+    "routes": [
+      {
+        "mode": "observe",
+        "stage": "unverified",
+        "effect": "manual-copy",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://docs.openclaw.ai/channels/a2a",
+      "https://github.com/openclaw/openclaw/blob/2ff32dbd6c1eacebdf93a6fc3c4921d6dc4e15ee/extensions/a2a/src/channel.ts#L433-L444",
+      "https://github.com/openclaw/openclaw/blob/2ff32dbd6c1eacebdf93a6fc3c4921d6dc4e15ee/extensions/a2a/src/task-store.ts#L9-L26"
+    ],
+    "limits": [
+      "GetTask 按原 task ID 与发起方读回。终态及去重记录在有限时间、容量内保留；原单查不到不能重派。当前实现返回完整任务对象，historyLength 不能把它缩成元数据。",
+      "保留观察。已记录权限和脱敏缺口，见单独对账测试。等待专用环境和仅出元数据的约束核验；不传私有任务，不申请真实令牌。",
+      "自托管。部署、模型及日志保留地域分别确认，不以客户端本地判断处理地。",
+      "与已有 OpenClaw webhook 触发路线分列；不改变原条目或真实派工状态。"
+    ]
+  },
+  {
     "id": "windmill-selfhost-pinned-flow",
     "name": "Windmill 固定版 Agent 工作流（自托管）",
     "type": "self-hosted",
