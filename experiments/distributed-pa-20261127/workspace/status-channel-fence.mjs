@@ -8,12 +8,12 @@ const read=(o,keys)=>Object.fromEntries(keys.map(k=>[k,own(o,k)]));
 const stages=new Map([
  ['queued','等待接单'],['relay_stored','中继已收'],['receiver_received','接收方已收'],['running_record_only','最近记录为执行中'],
  ['provider_waits_for_input','执行方等待输入'],['provider_done_review_required','执行结束 · 待验收'],
- ['provider_failed','执行未完成'],['provider_cancelled','执行方已停止']
+ ['provider_failed','执行未完成'],['provider_interrupted','执行中断 · 实际动作待核对'],['provider_cancelled','执行方已停止']
 ]);
 const labels=new Map([['prepare','准备'],['research','研究'],['review','复核']]);
 const maxAge=30;
 const sourceDigest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
-const terminalStates=new Set(['provider_done_review_required','provider_failed','provider_cancelled']);
+const terminalStates=new Set(['provider_done_review_required','provider_failed','provider_interrupted','provider_cancelled']);
 const a2aStages=new Map([
  ['queued','queued'],['running_record_only','running_record_only'],
  ['provider_done_review_required','provider_done_review_required'],['provider_failed','provider_failed'],
@@ -37,7 +37,7 @@ export function openStatusFence(db){
   PRIMARY KEY(lane,grant,revision));`);
  if(!db.prepare('PRAGMA table_info(stage_room)').all().some(c=>c.name==='terminal_stage')){
   db.exec('ALTER TABLE stage_room ADD COLUMN terminal_stage TEXT');
-  db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_cancelled')");
+  db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_interrupted','provider_cancelled')");
  }
  const existing=new Set(db.prepare('PRAGMA table_info(stage_room)').all().map(c=>c.name));
  for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT','native_dsh TEXT','native_a2a_state TEXT'])
@@ -109,7 +109,7 @@ export function openStatusFence(db){
  }
  function observe(snapshot,now){
   const {lane,revision,stage,seen,proof}=read(snapshot,['lane','revision','stage','seen','proof']);
-  const verified=proof==='own_source_read'&&stages.has(stage),absent=proof==='own_source_unavailable'&&stage===null;
+  const verified=proof==='own_source_read'&&stage!=='provider_interrupted'&&stages.has(stage),absent=proof==='own_source_unavailable'&&stage===null;
   if(!id(lane)||!nat(revision)||!nat(seen)||!nat(now)||seen>now||now-seen>maxAge||!verified&&!absent)
    return 'unverified';
   return tx(()=>{
@@ -135,13 +135,17 @@ export function openStatusFence(db){
    // Only trusted, synchronous adapter code is passed here. Recheck the
    // reservation before running it so a stale result never advances adapter
    // state in a losing replica, either.
-   const projected=project(r.native_dsh===null?null:Object.freeze(JSON.parse(r.native_dsh)));
+   const projected=project(r.native_dsh===null?null:Object.freeze(JSON.parse(r.native_dsh)),r.terminal_stage);
    const stage=typeof projected==='string'?projected:own(projected,'stage');
    const native=read(own(projected,'dsh'),['delivery','execution','revision']);
+   const interrupted=own(own(projected,'dsh'),'interrupted')===true;
+   if(stage==='provider_interrupted'&&!(pin!==null&&interrupted&&native.delivery==='RECEIVED_BY_NODE'&&native.execution==='FAILED'&&
+     Number.isSafeInteger(native.revision)&&native.revision>=0))
+    return storeStage(r,revision,null,started,true);
    if(pin!==null&&['QUEUED_LOCAL','WAITING_FOR_PEER','STORED_BY_RELAY','RECEIVED_BY_NODE','DELIVERY_EXPIRED'].includes(native.delivery)&&
      ['QUEUED','RUNNING','WAITING_HUMAN','COMPLETED','FAILED','CANCELED','REJECTED'].includes(native.execution)&&
      Number.isSafeInteger(native.revision)&&native.revision>=0){
-    exec('UPDATE stage_room SET native_dsh=? WHERE lane=?',JSON.stringify(native),r.lane);
+    exec('UPDATE stage_room SET native_dsh=? WHERE lane=?',JSON.stringify(stage==='provider_interrupted'?{...native,interrupted:true}:native),r.lane);
    }
    const a2a=own(projected,'a2a');
    if(a2a!==undefined){

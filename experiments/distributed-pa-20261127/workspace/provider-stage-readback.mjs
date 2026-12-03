@@ -35,7 +35,7 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
  function accept(wrapper,e,at){
   if(!latest||own(wrapper,'local')!==latest)return 'older_poll';
   const {readSequence:n,receipt}=latest;latest=null;
-  const project=(prior=null)=>{
+  const project=(prior=null,priorTerminal=null)=>{
   const t=own(e,'transport');
   let stage=null;
   if(kind==='dsh'&&t===200){
@@ -51,8 +51,18 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
     if(out.delivery==='DELIVERY_EXPIRED'&&out.execution==='FAILED')stage='provider_failed';
     else if(out.execution==='QUEUED')stage=out.delivery==='STORED_BY_RELAY'?'relay_stored':out.delivery==='RECEIVED_BY_NODE'?'receiver_received':'queued';
     else if(out.delivery==='RECEIVED_BY_NODE')stage=dsh.get(out.execution)??null;
-    // A relay mailbox does not authenticate active execution.
-    if(receipt)return {stage,dsh:{delivery:out.delivery,execution:out.execution,revision:own(native,'revision')}};
+    // Only a receiver-confirmed FAILED record can carry a specific cause.
+    const revision=own(native,'revision');
+    let interrupted=false;
+    if(receipt&&out.delivery==='RECEIVED_BY_NODE'&&out.execution==='FAILED'){
+     const code=own(native,'errorCode');
+     if(prior?.interrupted===true){
+      if(code!==undefined&&code!==null&&code!=='EXECUTION_INTERRUPTED')return null;
+      interrupted=true; // omission is not a new reason
+     }else if(priorTerminal===null&&code==='EXECUTION_INTERRUPTED')interrupted=true;
+     if(interrupted)stage='provider_interrupted';
+    }
+    if(receipt)return {stage,dsh:{delivery:out.delivery,execution:out.execution,revision,...(interrupted?{interrupted:true}:{})}};
    }
   }else if(kind==='openclaw'){
    const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);

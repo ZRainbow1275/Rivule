@@ -231,3 +231,58 @@ test('new grant resets A2A lifecycle without interfering with another authorized
  A.equal(f.take(g,f.claim(g,102).ticket,102).text,'研究：等待接单');
  A.equal(f.take(qq,f.claim(qq,102).ticket,102).text,'研究：最近记录为执行中');
 });
+
+test('a confirmed DSH interruption survives cold read without repeating or including private text',t=>{
+ const open=withFile(t),a=open();a.f.register(qq);
+ const x=connect(a.f,qq,'dsh',ds),r=record('FAILED',7);
+ Object.assign(r.body,{errorCode:'EXECUTION_INTERRUPTED',errorMessage:'private-message',outputs:['private-result']});
+ A.equal(x.accept(x.issue(100),r,100),'stored');
+ const c=a.f.claim(qq,100);A.equal(a.f.take(qq,c.ticket,100).text,'研究：执行中断 · 实际动作待核对');
+ A.equal(a.f.settle(qq,c.ticket,'delivered'),'delivered');
+ a.close();
+ const b=open(),y=connect(b.f,qq,'dsh',ds);
+ A.equal(y.accept(y.issue(101),record('FAILED',7),101),'stored');
+ A.equal(b.f.claim(qq,101).status,'unchanged');
+ const divergent=record('FAILED',7);divergent.body.errorCode='OTHER_FAILURE';
+ A.equal(y.accept(y.issue(102),divergent,102),'held_without_source');
+ A.equal(b.f.claim(qq,102).status,'needs_fresh_read');
+ A.equal(y.accept(y.issue(103),record('FAILED',7),103),'stored');
+ A.equal(b.f.claim(qq,103).status,'unchanged');
+ A.deepEqual(JSON.parse(b.db.prepare('SELECT native_dsh FROM stage_room').get().native_dsh),
+  {delivery:'RECEIVED_BY_NODE',execution:'FAILED',revision:7,interrupted:true});
+ A.doesNotMatch(JSON.stringify(b.db.prepare('SELECT * FROM stage_room').all()),/private-message|private-result|OTHER_FAILURE|EXECUTION_INTERRUPTED/);
+});
+test('relay copy and generic observation cannot turn a failure into a receiver interruption',t=>{
+ const open=withFile(t),{f,db}=open();f.register(qq);f.register(dc);
+ A.equal(f.observe({...qq,proof:'own_source_read',revision:1,seen:99,stage:'provider_interrupted'},99),'unverified');
+ const x=connect(f,qq,'dsh',ds);const relay=record('FAILED',7);
+ Object.assign(relay.body,{deliveryStatus:'STORED_BY_RELAY',errorCode:'EXECUTION_INTERRUPTED'});
+ A.equal(x.accept(x.issue(100),relay,100),'held_without_source');
+ A.equal(f.claim(qq,100).status,'needs_fresh_read');
+ A.equal(JSON.parse(db.prepare('SELECT native_dsh FROM stage_room WHERE lane=?').get(qq.lane).native_dsh).interrupted,undefined);
+ // Without a reason backed by a receiver on this read, the later valid record is generic.
+ A.equal(x.accept(x.issue(101),record('FAILED',7),101),'stored');
+ A.equal(f.take(qq,f.claim(qq,101).ticket,101).text,'研究：执行未完成');
+ const y=connect(f,dc,'openclaw',oa),a=y.issue(102);
+ A.equal(y.accept(a,response(a,'TASK_STATE_COMPLETED',102),102),'stored');
+ A.equal(f.take(dc,f.claim(dc,102).ticket,102).text,'研究：执行结束 · 待验收');
+});
+test('expiration, active execution, and established ordinary terminal do not acquire an interruption badge',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);
+ const x=connect(f,qq,'dsh',ds),r=record('RUNNING',7);r.body.errorCode='EXECUTION_INTERRUPTED';
+ A.equal(x.accept(x.issue(100),r,100),'stored');
+ const c=f.claim(qq,100);
+ A.equal(f.take(qq,c.ticket,100).text,'研究：最近记录为执行中');
+ A.equal(f.settle(qq,c.ticket,'delivered'),'delivered');
+ const q={...qq,lane:'fixture-qq-expire'};
+ f.register(q);
+ const expiry=connect(f,q,'dsh',ds),e=record('FAILED',8);
+ Object.assign(e.body,{deliveryStatus:'DELIVERY_EXPIRED',errorCode:'EXECUTION_INTERRUPTED'});
+ A.equal(expiry.accept(expiry.issue(101),e,101),'stored');
+ A.equal(f.take(q,f.claim(q,101).ticket,101).text,'研究：执行未完成');
+ A.equal(x.accept(x.issue(102),record('FAILED',8),102),'stored');
+ const changed=record('FAILED',8);changed.body.errorCode='EXECUTION_INTERRUPTED';
+ A.equal(x.accept(x.issue(103),changed,103),'stored');
+ const w=f.claim(qq,103);A.equal(w.status,'claimed');
+ A.equal(f.take(qq,w.ticket,103).text,'研究：执行未完成');
+});
