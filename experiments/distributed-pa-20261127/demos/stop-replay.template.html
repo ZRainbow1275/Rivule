@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<title>Rivule · 断线不等于任务中断</title>
+<style>
+:root{color-scheme:light;background:#eef3ef;color:#172a25;font:16px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0}main{max-width:58rem;margin:auto;padding:clamp(15px,4vw,44px)}header{border-bottom:1px solid #b8c9be;padding-bottom:22px}small{color:#486057;font-weight:700;letter-spacing:.09em}h1{font-size:clamp(1.55rem,5.9vw,2.7rem);line-height:1.2;margin:.45em 0 .4em;letter-spacing:-.04em}p{margin:0}nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0}button{min-width:0;min-height:44px;font:inherit;font-weight:650;color:#15372d;background:#fff;border:1px solid #a9c0b3;border-radius:9px;padding:7px 4px;cursor:pointer}button[aria-pressed=true]{background:#214337;border-color:#214337;color:#fff}button:focus-visible{outline:3px solid #506ab2;outline-offset:2px}.overview{background:#dbe8dc;border-radius:12px;padding:14px 18px;margin-bottom:16px;min-height:96px}.overview h2{font-size:1.12rem;margin:0 0 4px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{min-width:0;background:#fffdf9;border:1px solid #bac8bd;border-radius:14px;padding:16px}.card h3{font-size:1.2rem;line-height:1.25;margin:0 0 3px}.card p{color:#4b5e56}.status{margin:12px 0 0}.status div{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:start;gap:6px;border-top:1px solid #e0e8e0;padding:8px 0}.status dt{color:#495b53}.status dd{margin:0;font-weight:700;overflow-wrap:anywhere}.warning{color:#844224}.error{color:#962d2e}.footer{margin-top:16px;font-size:.94rem;color:#40544a}.footer b{color:#213c30}@media(max-width:555px){.cards{grid-template-columns:1fr}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.overview{min-height:0}}
+</style>
+</head>
+<body><main>
+<header><small>RIVULE / 双任务回放</small><h1>读不到，不等于任务停了</h1><p>用本地测试数据对照四种状态，不连接账户或服务。</p></header>
+<nav aria-label="选择回放阶段"><button type="button" id="baseline">01 初始记录</button><button type="button" id="disconnected">02 状态断线</button><button type="button" id="interrupted">03 正式中断</button><button type="button" id="persisted">04 旧状态残留</button></nav>
+<section class="overview" aria-live="polite" aria-atomic="true"><h2 id="phase"></h2><p id="detail"></p></section>
+<section id="cards" class="cards" aria-label="两条原任务状态"></section>
+<p class="footer" id="submissions"></p>
+</main>
+<script id="trace" type="application/json">@@TRACE@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),trace=JSON.parse(el('trace').textContent);
+const providers={dsh:['DSH Squad','写操作手册草稿'],a2a:['Agno / A2A','复核引用']};
+const connection={current:'已查到原单',unavailable:'暂时查不到'};
+const execution={RUNNING:'记录为运行中',running:'记录为运行中',FAILED:'已中断'};
+const runner={unknown:'在线情况未知',interrupted:'确认中断'};
+function n(tag,text='',className=''){const node=document.createElement(tag);node.textContent=text;node.className=className;return node;}
+function row(label,value,cls){const r=n('div');r.append(n('dt',label),n('dd',value,cls));return r;}
+function show(key){
+ const step=trace.find(x=>x.key===key);if(!step)return;
+ for(const item of trace)el(item.key).setAttribute('aria-pressed',String(item===step));
+ el('phase').textContent=step.title;el('detail').textContent=step.detail;
+ el('cards').replaceChildren(...step.rows.map(r=>{
+  const card=n('article','','card'),list=n('dl','','status');
+  card.append(n('h3',providers[r.provider][1]),n('p',providers[r.provider][0]));
+  list.append(row('回读连接',connection[r.connection],r.connection==='unavailable'?'warning':''));
+  if(r.delivery)list.append(row('投递记录','中继已收存'));
+  list.append(row(r.connection==='unavailable'?'上次状态':'任务记录',execution[r.execution],r.execution==='FAILED'?'error':''));
+  list.append(row('执行器',runner[r.executor],r.executor==='interrupted'?'error':''));
+  card.append(list);return card;
+ }));
+ el('submissions').textContent='原任务提交：DSH '+step.submissions[0]+' 次，A2A '+step.submissions[1]+' 次。切换回放不会再派发。';
+}
+for(const step of trace)el(step.key).onclick=()=>show(step.key);
+show('baseline');
+</script>
+</body></html>
