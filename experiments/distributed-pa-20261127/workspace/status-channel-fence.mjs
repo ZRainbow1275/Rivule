@@ -6,22 +6,29 @@ const own=(o,k)=>o!==null&&typeof o==='object'?Object.getOwnPropertyDescriptor(o
 const saveHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const read=(o,keys)=>Object.fromEntries(keys.map(k=>[k,own(o,k)]));
 const stages=new Map([
- ['queued','等待接单'],['running_record_only','最近记录为执行中'],
+ ['queued','等待接单'],['relay_stored','中继已收'],['receiver_received','接收方已收'],['running_record_only','最近记录为执行中'],
  ['provider_waits_for_input','执行方等待输入'],['provider_done_review_required','执行结束 · 待验收'],
  ['provider_failed','执行未完成'],['provider_cancelled','执行方已停止']
 ]);
 const labels=new Map([['prepare','准备'],['research','研究'],['review','复核']]);
 const maxAge=30;
+const terminalStates=new Set(['provider_done_review_required','provider_failed','provider_cancelled']);
 export function openStatusFence(db){
+ tx(()=>{
  db.exec(`CREATE TABLE IF NOT EXISTS stage_room (
   lane TEXT PRIMARY KEY, owner TEXT NOT NULL, work TEXT NOT NULL, epoch INTEGER NOT NULL,
   region TEXT NOT NULL, label TEXT NOT NULL, channel TEXT NOT NULL, room TEXT NOT NULL, scope TEXT NOT NULL,
   grant INTEGER NOT NULL, active INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
-  stage TEXT, seen INTEGER, outgoing TEXT, last_state TEXT);
+  stage TEXT, seen INTEGER, outgoing TEXT, last_state TEXT, terminal_stage TEXT);
  CREATE TABLE IF NOT EXISTS stage_claim (
   lane TEXT NOT NULL, grant INTEGER NOT NULL, revision INTEGER NOT NULL,
   ticket TEXT NOT NULL UNIQUE, state TEXT NOT NULL, stage TEXT NOT NULL,
   PRIMARY KEY(lane,grant,revision));`);
+ if(!db.prepare('PRAGMA table_info(stage_room)').all().some(c=>c.name==='terminal_stage')){
+  db.exec('ALTER TABLE stage_room ADD COLUMN terminal_stage TEXT');
+  db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_cancelled')");
+ }
+ });
  const get=id=>db.prepare('SELECT * FROM stage_room WHERE lane=?').get(id);
  const query=t=>db.prepare('SELECT * FROM stage_claim WHERE ticket=?').get(t);
  const exec=(sql,...args)=>db.prepare(sql).run(...args);
@@ -44,7 +51,7 @@ export function openStatusFence(db){
    exec(`INSERT INTO stage_room(lane,owner,work,epoch,region,label,channel,room,scope,grant,active)
     VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(lane) DO UPDATE SET work=excluded.work,epoch=excluded.epoch,
     region=excluded.region,label=excluded.label,channel=excluded.channel,room=excluded.room,scope=excluded.scope,
-    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL`,
+    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL`,
     lane,owner,work,epoch,region,label,channel,room,scope,grant);
    return 'registered';
   });
@@ -62,7 +69,8 @@ export function openStatusFence(db){
  }
  function observe(snapshot,now){
   const {lane,revision,stage,seen,proof}=read(snapshot,['lane','revision','stage','seen','proof']);
-  if(!id(lane)||!nat(revision)||!nat(seen)||!nat(now)||seen>now||now-seen>maxAge||proof!=='own_source_read'||!stages.has(stage))
+  const verified=proof==='own_source_read'&&stages.has(stage), absent=proof==='own_source_unavailable'&&stage===null;
+  if(!id(lane)||!nat(revision)||!nat(seen)||!nat(now)||seen>now||now-seen>maxAge||!verified&&!absent)
    return 'unverified';
   return tx(()=>{
    const r=get(lane);
@@ -70,8 +78,15 @@ export function openStatusFence(db){
    if(revision<=r.revision||r.seen!==null&&seen<r.seen)return 'stale';
    // At this edge we deliberately do not interpret arbitrary provider event
    // types. The source adapter is responsible for provider state ordering.
-   exec('UPDATE stage_room SET revision=?,stage=?,seen=? WHERE lane=?',revision,stage,seen,lane);
-   return 'stored';
+   const held=absent||r.terminal_stage!==null&&stage!==r.terminal_stage;
+   const terminal=!held&&terminalStates.has(stage)?stage:r.terminal_stage;
+   exec('UPDATE stage_room SET revision=?,stage=?,seen=?,terminal_stage=? WHERE lane=?',revision,held?null:stage,seen,terminal,lane);
+   if(held&&r.outgoing&&query(r.outgoing)?.state==='prepared'){
+    exec("UPDATE stage_claim SET state='superseded' WHERE ticket=?",r.outgoing);
+    exec('UPDATE stage_room SET outgoing=NULL WHERE lane=?',lane);
+   }
+   // In-flight uncertainty remains held; read failure says nothing about delivery.
+   return held?'held_without_source':'stored';
   });
  }
  function claim(target,now){

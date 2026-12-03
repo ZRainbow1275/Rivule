@@ -1,0 +1,50 @@
+// Readback-to-room adapter. Local fixtures only; no router, sender, or provider transport.
+import {createNativeReadbackLab} from '../adapter/dsh-native-readback-lab.mjs';
+import {openRetainedTaskFixture} from '../adapter/openclaw-retained-task-fixture.mjs';
+const own=(v,k)=>v&&typeof v==='object'?Object.getOwnPropertyDescriptor(v,k)?.value:undefined;
+const dsh=new Map([['RUNNING','running_record_only'],['WAITING_HUMAN','provider_waits_for_input'],
+ ['COMPLETED','provider_done_review_required'],['FAILED','provider_failed'],['CANCELED','provider_cancelled'],['REJECTED','provider_failed']]);
+const a2a=new Map([['queued','queued'],['running_record_only','running_record_only'],
+ ['provider_done_review_required','provider_done_review_required'],['provider_failed','provider_failed'],
+ ['provider_rejected','provider_failed'],['provider_cancelled','provider_cancelled']]);
+const tag=x=>typeof x==='string'&&/^fixture-[a-z0-9-]{1,38}$/.test(x);
+const nat=x=>Number.isSafeInteger(x)&&x>0;
+const targetFields=['lane','owner','work','epoch','region','scope','grant','channel','room'];
+const providerFields={dsh:['node','peer','delegation','route','region','epoch'],openclaw:['instance','peer','task','context','region','epoch']};
+const freeze=(k,v)=>Object.freeze(Object.fromEntries(k.map(n=>[n,own(v,n)])));
+export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,initialReadSequence=0){
+ if(!Object.hasOwn(providerFields,kind)||!Number.isSafeInteger(initialReadSequence)||initialReadSequence<0)throw TypeError('invalid read sequence');
+ const target=freeze(targetFields,targetArgs),binding=freeze(providerFields[kind],bindingArgs);
+ if(!['lane','owner','work','scope','room'].every(k=>tag(target[k]))||!nat(target.epoch)||!nat(target.grant)||
+    !['domestic','intl'].includes(target.region)||binding.region!==(kind==='openclaw'?'fixture-'+target.region:target.region)||binding.epoch!==target.epoch||!['qq','discord'].includes(target.channel))
+  throw TypeError('separate same-region fixture authorization required');
+ const adapter=kind==='dsh'?createNativeReadbackLab(binding):openRetainedTaskFixture(binding);
+ let seq=initialReadSequence,latest=null;
+ function issue(){
+  const n=seq+1;if(!nat(n))throw RangeError('read sequence exhausted');
+  seq=n;latest=Object.freeze({readSequence:seq});
+  const native=kind==='openclaw'?adapter.issue():null;
+  return Object.freeze({local:latest,native});
+ }
+ function accept(wrapper,e,at){
+  if(!latest||own(wrapper,'local')!==latest)return 'older_poll';
+  const n=latest.readSequence;latest=null;
+  const t=own(e,'transport');
+  let stage=null;
+  if(kind==='dsh'&&t===200){
+   const out=adapter.observe(n,own(e,'provenNode'),own(e,'body'));
+   if(out.connection==='current'){
+    if(out.delivery==='DELIVERY_EXPIRED'&&out.execution==='FAILED')stage='provider_failed';
+    else if(out.execution==='QUEUED')stage=out.delivery==='STORED_BY_RELAY'?'relay_stored':out.delivery==='RECEIVED_BY_NODE'?'receiver_received':'queued';
+    else if(out.delivery==='RECEIVED_BY_NODE')stage=dsh.get(out.execution)??null;
+    // A relay mailbox does not authenticate active execution.
+   }
+  }else if(kind==='openclaw'){
+   const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);
+   if(out.connection==='original_task_read')stage=a2a.get(out.lastProviderState)??null;
+  }
+  return fence.observe({...target,revision:n,seen:at,
+   proof:stage===null?'own_source_unavailable':'own_source_read',stage},at);
+ }
+ return Object.freeze({issue,accept});
+}
