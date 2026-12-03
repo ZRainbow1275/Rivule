@@ -15,3 +15,15 @@ DSH 原仓固定 Git 提交 4855be3a5f03f9144f86a7c9e8dfdd1c085a47f5。新实验
 如果放行，最小试点只用自有的两个隔离 DSH 节点和一条 A2A 测试任务：在 Squad 手动建单并让接收人保留审批；Rivule 只读；断开一端再恢复，查原单不重派，检查同板投递/执行/待验三层。没有独立的最小授权入口时，用人工确认的状态快照先试，不把本地管理接口公开。不急着决定，这一步需另行批准，未安装、未连真实节点、未上线。
 
 复现：从固定提交取得 packages/plugin/src/host/tools.ts 原字节（Git blob 96c75fb58464475790289f5416bee16c073a4fa9），指定 DSH_TOOLS_SOURCE 指向该文件；node --test tests/dsh-native-readback-lab.test.mjs tests/two-ecosystems.test.mjs。原仓参考：[native status tool](https://github.com/zhouCode/dsh-squad/blob/4855be3a5f03f9144f86a7c9e8dfdd1c085a47f5/packages/plugin/src/host/tools.ts)、[HTTP](https://github.com/zhouCode/dsh-squad/blob/4855be3a5f03f9144f86a7c9e8dfdd1c085a47f5/packages/plugin/src/host/http.ts)、[transport](https://github.com/zhouCode/dsh-squad/blob/4855be3a5f03f9144f86a7c9e8dfdd1c085a47f5/packages/plugin/src/host/transport.ts)。
+
+## 2026-12-03 补验：三种中断，三种处理
+
+上游 v0.9.2 的 [Chromium CI](https://github.com/zhouCode/dsh-squad/actions/runs/35211027896/job/105168301638) 已跑过 DSH 自身的两种续接：接收端离线且 Relay 重启后完成原委派；接收端停在人工确认时重启后继承原会话。试点直接采用这两条作为上游基线，不再重复把它们列作 Rivule 独有能力。
+
+| 场景 | 原单应有表现 | Rivule 验收 |
+|---|---|---|
+| 仅状态查询断开 | 最后一次记录保留 | 连接标为不可用，不改变原单、不重派 |
+| 人工确认期间接收进程重启 | 继续等待，同一会话可完成 | 原单和审批权都留在接收方 |
+| 活跃执行时接收进程停止 | 原单回传 `FAILED / EXECUTION_INTERRUPTED` | 同板区分普通失败，显示「执行中断 · 实际动作待核对」；派单数不增加；独立 A2A 可到待验 |
+
+第三行有两种不同证据：[DSH 启动源码](https://github.com/zhouCode/dsh-squad/blob/4855be3a5f03f9144f86a7c9e8dfdd1c085a47f5/packages/plugin/src/host/service.ts#L430-L450) 固定区分活跃执行中断；[Rivule 原看板实验](./DSH-A2A-EXECUTOR-RESTART.zh.md) 已区分精确错误码和普通失败。本次从原 GitHub 分支恢复并复跑全部七个看板用例，均通过。单独的原生读回解码器只投影基础状态，原因由看板层保留。真实跨体系联测仍留给试点决定；先用无副作用夹具，不用用户账号，不改 V388。
