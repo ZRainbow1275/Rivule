@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-03",
+  "records": [
+    {
+      "id": "flowise-oss-upstream",
+      "name": "Flowise OSS 上游（已归档）",
+      "product_kind": "self_hosted",
+      "route": "retired",
+      "verified_contract_zh": "官方于 2026-07-29 冻结开发，公告的维护结束日为 2026-08-31；GitHub 显示原仓库已于 2026-08-13 归档。",
+      "activation_gate_zh": "仅保留历史观察项，不派工、不自动读状态。仍在使用的自托管实例或独立维护分支，按独立入口核验维护责任、固定版本、数据流向和原执行记录。",
+      "market_or_residency": "登记的是 OSS 上游。官方公告的时间表明确针对开源仓库；Cloud 商业服务和各自托管实例的运行情况分别核实。",
+      "documented_market": "Agentflow V2 文档支持人工暂停与恢复。该能力可以作为设计参考，当前不作为新接入依据。",
+      "sources": [
+        "https://flowiseai.com/sunset",
+        "https://github.com/FlowiseAI/Flowise",
+        "https://docs.flowiseai.com/using-flowise/agentflowv2"
+      ]
+    }
+  ]
+}

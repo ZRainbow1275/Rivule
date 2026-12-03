@@ -105,6 +105,32 @@
     ]
   },
   {
+    "id": "flowise-oss-upstream",
+    "name": "Flowise OSS 上游（已归档）",
+    "type": "self-hosted",
+    "market": "both",
+    "reviewed": "2026-12-03",
+    "routes": [
+      {
+        "mode": "observe",
+        "stage": "retired",
+        "effect": "manual-copy",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://flowiseai.com/sunset",
+      "https://github.com/FlowiseAI/Flowise",
+      "https://docs.flowiseai.com/using-flowise/agentflowv2"
+    ],
+    "limits": [
+      "官方于 2026-07-29 冻结开发，公告的维护结束日为 2026-08-31；GitHub 显示原仓库已于 2026-08-13 归档。",
+      "仅保留历史观察项，不派工、不自动读状态。仍在使用的自托管实例或独立维护分支，按独立入口核验维护责任、固定版本、数据流向和原执行记录。",
+      "登记的是 OSS 上游。官方公告的时间表明确针对开源仓库；Cloud 商业服务和各自托管实例的运行情况分别核实。",
+      "Agentflow V2 文档支持人工暂停与恢复。该能力可以作为设计参考，当前不作为新接入依据。"
+    ]
+  },
+  {
     "id": "langflow-selfhost-background",
     "name": "Langflow Workflow API v2（自托管）",
     "type": "self-hosted",
@@ -1793,6 +1819,32 @@
     ]
   },
   {
+    "id": "cn-qoderwake-automation",
+    "name": "QoderWake CN 自动任务",
+    "type": "consumer",
+    "market": "cn",
+    "reviewed": "2026-12-02",
+    "routes": [
+      {
+        "mode": "observe",
+        "stage": "unverified",
+        "effect": "manual-copy",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://docs.qoder.cn/en/qoderwake/automated-tasks",
+      "https://docs.qoder.cn/en/qoderwake/cli-reference",
+      "https://docs.qoder.com/qoderwake/im-configuration"
+    ],
+    "limits": [
+      "官方支持 API 触发和原生运行历史；同 wakeSessionUniqueId 只续上下文，不去重。CLI 可查会话运行与指定执行。",
+      "离线验证先锁原回执与执行 ID，映射缺失不猜最近执行、不补发、不验收。真实只读权限和回包映射待核。",
+      "Qoder CN 账户与执行环境；不推断国际版或 QQ 与 Discord 通知能力。",
+      "与 QoderWork、QBot、Qoder Cloud Agents 分列，不复用凭据、额度规则或回执。"
+    ]
+  },
+  {
     "id": "cn-qoderwork",
     "name": "QoderWork",
     "type": "enterprise",
@@ -2568,6 +2620,33 @@
     ],
     "limits": [
       "单一已发布 Bot，国际端点独立。"
+    ]
+  },
+  {
+    "id": "plus-one-cue-os",
+    "name": "Cue OS（Plus One Labs）",
+    "type": "consumer",
+    "market": "global",
+    "reviewed": "2026-12-02",
+    "routes": [
+      {
+        "mode": "observe",
+        "stage": "unverified",
+        "effect": "manual-copy",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://cueos.ai/",
+      "https://github.com/cueos",
+      "https://docs.cueos.ai/cue-cli",
+      "https://docs.cueos.ai/cue-cli/cue-agent",
+      "https://docs.cueos.ai/features/communication/routines"
+    ],
+    "limits": [
+      "Cue OS 有独立 CLI、本机会话和 Local/Remote Routines；官方支持查看计划详情和最近运行。列表绿勾与上一次真实结果不是同一个状态。",
+      "先核专用身份、执行地与绑定本轮的明确回执；本机会话和远程聊天不混做任务号。未证实 Rivule 可拿到官方原单运行回执，先观察，禁自动补派。",
+      "独立服务，主页公开邀请/候补；市场、账户、处理地域按实际产品资格，不沿用 Manus。"
     ]
   },
   {
@@ -3372,14 +3451,22 @@
     ],
     "official": [
       "https://open.manus.ai/docs/v2/agents-overview",
-      "https://open.manus.ai/docs/v2/agent.list"
+      "https://open.manus.ai/docs/v2/agent.list",
+      "https://cue.im/",
+      "https://open.manus.ai/docs/v2/task-lifecycle",
+      "https://open.manus.ai/docs/v2/task.detail",
+      "https://open.manus.ai/docs/v2/task.sendMessage",
+      "https://open.manus.ai/docs/v2/task.listMessages"
     ],
     "limits": [
       "专用 Cue 初始化，账户 Key 或 Trusted OAuth，失去回包先核查原尝试。",
       "列出指定 Cue，定位持久主 task_id，向其发送与回读消息，追踪子任务。",
       "agent.list 仅账号 Key 或 Trusted OAuth；关联本轮消息与工件；不用普通 OAuth 替代。",
       "国际站",
-      "API 派工"
+      "API 派工",
+      "Manus V2 主 task 是持续对话。原用户消息能证实投递；主 Agent 停止后，原任务仍可能运行后台工作。",
+      "对到本轮原消息和可信归属后才看原子任务；停止且后台明确已停仍须核对原件，旧任务缺字段维持未知，不重派。合成夹具已验证，未接真实账户。",
+      "Cue by Manus（cue.im）和 Plus One Labs 的 Cue OS 分开，不交换身份或授权。"
     ]
   },
   {
