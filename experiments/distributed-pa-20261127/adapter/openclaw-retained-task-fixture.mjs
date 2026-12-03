@@ -21,7 +21,9 @@ const asBinding=o=>{
  return Object.freeze(x);
 };
 const instant=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v?Date.parse(v):null;
-export function openRetainedTaskFixture(b){
+// In the durable board composition, the adapter authenticates each response
+// separately. Its transaction owns lifecycle ordering, not a provider wall clock.
+export function openRetainedTaskFixture(b,{observeOnly=false}={}){
  const bind=asBinding(b);
  let issued=0,pending=null,record=null,connection='not_checked';
  const view=()=>Object.freeze({
@@ -55,7 +57,7 @@ export function openRetainedTaskFixture(b){
    if(own(r,'id')!==bind.task||own(r,'contextId')!==bind.context)return end('unverified');
    const state=native.get(own(status,'state')),at=own(status,'timestamp'),clock=instant(at);
    if(!state||clock===null)return end('unverified');
-   if(record&&(clock<record.clock||clock===record.clock&&state!==record.state||
+   if(!observeOnly&&record&&(clock<record.clock||clock===record.clock&&state!==record.state||
       terminal.has(record.state)&&state!==record.state||record.state==='running_record_only'&&state==='queued'))
     return end('conflicting_or_stale_record');
    // Documented wire may include artifact bodies and status.message even when

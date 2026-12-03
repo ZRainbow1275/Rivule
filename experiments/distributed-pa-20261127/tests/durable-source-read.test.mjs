@@ -184,3 +184,50 @@ test('a new authorized original has no inherited provider clock; independent A2A
  A.match(f.take(g,f.claim(g,102).ticket,102).text,/记录为执行中/);
  A.match(f.take(dc,f.claim(dc,102).ticket,102).text,/待验收/);
 });
+
+test('cold A2A replica cannot move working back to queue, even with a later wall timestamp',t=>{
+ const open=withFile(t),a=open();a.f.register(dc);
+ const x=connect(a.f,dc,'openclaw',oa),q=x.issue(100);
+ A.equal(x.accept(q,response(q,'TASK_STATE_WORKING',300),100),'stored');a.close();
+ const b=open(),y=connect(b.f,dc,'openclaw',oa),slow=y.issue(101);
+ const lateQueue=response(slow,'TASK_STATE_SUBMITTED',500);
+ Object.defineProperty(lateQueue.body.result,'artifacts',{get(){throw Error('private data not allowed');}});
+ A.equal(y.accept(slow,lateQueue,101),'held_without_source');
+ A.equal(b.f.claim(dc,101).status,'needs_fresh_read');
+ A.equal(b.db.prepare('SELECT native_a2a_state FROM stage_room').get().native_a2a_state,'running_record_only');
+ const finish=y.issue(102);
+ A.equal(y.accept(finish,response(finish,'TASK_STATE_COMPLETED',240),103),'stored','a clock reading is context, not a global revision');
+ A.equal(b.f.take(dc,b.f.claim(dc,103).ticket,103).text,'研究：执行结束 · 待验收');
+});
+test('an unavailable read or conflicting replica cannot replace the original terminal native A2A state',t=>{
+ const open=withFile(t),{f,db}=open();f.register(dc);
+ const x=connect(f,dc,'openclaw',oa),q=x.issue(100),done=response(q,'TASK_STATE_REJECTED',100);
+ done.body.result.status.message={text:'private-a2a-note'};
+ A.equal(x.accept(q,done,100),'stored');
+ const claim=f.claim(dc,100);A.equal(f.take(dc,claim.ticket,100).status,'offline_handoff');
+ A.equal(f.settle(dc,claim.ticket,'delivered'),'delivered');
+ const unavailable=x.issue(101);
+ A.equal(x.accept(unavailable,{transport:200,binding:oa,body:{jsonrpc:'2.0',id:unavailable.native.requestId,error:{code:-32001}}},101),'held_without_source');
+ const another=open(),y=connect(another.f,dc,'openclaw',oa),change=y.issue(102);
+ A.equal(y.accept(change,response(change,'TASK_STATE_FAILED',1000),102),'held_without_source','failed and rejected map to same display but differ natively');
+ const same=y.issue(103);
+ A.equal(y.accept(same,response(same,'TASK_STATE_REJECTED',98),103),'stored');
+ A.equal(another.f.claim(dc,103).status,'unchanged');
+ const saved=db.prepare('SELECT native_a2a_state, native_dsh FROM stage_room').get();
+ A.deepEqual({...saved},{native_a2a_state:'provider_rejected',native_dsh:null});
+ A.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM stage_room').all()),/private-a2a-note|fixture-context|1970-01-01/);
+});
+test('new grant resets A2A lifecycle without interfering with another authorized provider',t=>{
+ const open=withFile(t),{f,db}=open();f.register(dc);f.register(qq);
+ const x=connect(f,dc,'openclaw',oa),q=x.issue(100),d=connect(f,qq,'dsh',ds);
+ A.equal(x.accept(q,response(q,'TASK_STATE_COMPLETED',100),100),'stored');
+ A.equal(d.accept(d.issue(100),record('RUNNING',4),100),'stored');
+ const g={...dc,grant:2,epoch:2},s={...oa,epoch:2,task:'fixture-different-task'};
+ A.equal(f.register(g),'registered');A.equal(x.issue(101),null);
+ A.equal(db.prepare('SELECT native_a2a_state FROM stage_room WHERE lane=?').get(dc.lane).native_a2a_state,null);
+ const y=connect(f,g,'openclaw',s),r=y.issue(102),body=response(r,'TASK_STATE_SUBMITTED',10);
+ body.binding=s;body.body.result.id=s.task;
+ A.equal(y.accept(r,body,102),'stored');
+ A.equal(f.take(g,f.claim(g,102).ticket,102).text,'研究：等待接单');
+ A.equal(f.take(qq,f.claim(qq,102).ticket,102).text,'研究：最近记录为执行中');
+});

@@ -19,7 +19,7 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
  if(!['lane','owner','work','scope','room'].every(k=>tag(target[k]))||!nat(target.epoch)||!nat(target.grant)||
     !['domestic','intl'].includes(target.region)||binding.region!==(kind==='openclaw'?'fixture-'+target.region:target.region)||binding.epoch!==target.epoch||!['qq','discord'].includes(target.channel))
   throw TypeError('separate same-region fixture authorization required');
- const adapter=kind==='dsh'?createNativeReadbackLab(binding):openRetainedTaskFixture(binding);
+ const adapter=kind==='dsh'?createNativeReadbackLab(binding):openRetainedTaskFixture(binding,{observeOnly:durable});
  // Fixed order from providerFields binds kind, source, task and context without
  // persisting the raw native reference in the room outbox.
  const pin=createHash('sha256').update(JSON.stringify([kind,...providerFields[kind].map(k=>binding[k])])).digest('hex');
@@ -56,7 +56,10 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
    }
   }else if(kind==='openclaw'){
    const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);
-   if(out.connection==='original_task_read')stage=a2a.get(out.lastProviderState)??null;
+   if(out.connection==='original_task_read'){
+    stage=a2a.get(out.lastProviderState)??null;
+    if(receipt&&stage!==null)return {stage,a2a:out.lastProviderState};
+   }
   }
   return stage;
   };
