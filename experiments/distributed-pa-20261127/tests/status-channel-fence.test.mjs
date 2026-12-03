@@ -1,0 +1,126 @@
+import { DatabaseSync } from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';import {tmpdir} from 'node:os';
+import assert from 'node:assert/strict';import test from 'node:test';
+import {openStatusFence} from '../workspace/status-channel-fence.mjs';
+const qq={lane:'fixture-qq-lane',owner:'fixture-local',work:'fixture-research-work',epoch:1,
+ region:'domestic',destRegion:'domestic',label:'research',channel:'qq',room:'fixture-qq-room',scope:'fixture-qq-read',grant:1};
+const dc={...qq,lane:'fixture-discord-lane',region:'intl',destRegion:'intl',channel:'discord',
+ room:'fixture-discord-room',scope:'fixture-discord-read'};
+const draft=(g,revision=1,stage='queued',seen=100,proof='own_source_read')=>({...g,revision,stage,seen,proof});
+function use(t){
+ const dir=mkdtempSync(join(tmpdir(),'rv-stage-')),file=join(dir,'stage.db');
+ const a=new DatabaseSync(file),b=new DatabaseSync(file);
+ t.after(()=>{a.close();b.close();rmSync(dir,{recursive:true,force:true})});
+ const x=openStatusFence(a),y=openStatusFence(b);
+ for(const g of [qq,dc])assert.equal(x.register(g),'registered');
+ return {x,y,a,b};
+}
+test('two independent same-label tasks appear only in their exact authorised rooms',t=>{
+ const {x,y}=use(t);
+ assert.equal(x.register({...qq,region:'intl'}),'not_authorized');
+ for(const [g,other] of [[qq,dc],[dc,qq]]){
+  assert.equal(x.observe(draft(g),100),'stored');
+  const c=x.claim(g,100);assert.equal(c.status,'claimed'); assert(!('text' in c));
+  assert.deepEqual(y.take(other,c.ticket,101),{status:'not_authorized'});
+  assert.deepEqual(y.take({...g,room:other.room},c.ticket,101),{status:'not_authorized'});
+  assert.deepEqual(y.take(g,c.ticket,101),{status:'offline_handoff',text:'研究：等待接单'});
+  assert.equal(y.take(g,c.ticket,101).status,'not_authorized');
+  assert.equal(y.settle(g,c.ticket,'delivered'),'delivered');
+ }
+});
+test('keep payload and accessors outside the status lane and database',t=>{
+ const {x,a}=use(t);
+ const r=draft(qq,1,'provider_done_review_required');r.artifacts=['private-artifact-id'];r.content='secret token body';
+ Object.defineProperty(r,'debug',{get(){throw Error('payload accessed')}});
+ assert.equal(x.observe(r,100),'stored');const c=x.claim(qq,100);
+ const v=x.take(qq,c.ticket,100);assert.equal(v.text,'研究：执行结束 · 待验收');
+ for(const k of ['stage_room','stage_claim'])assert.doesNotMatch(JSON.stringify(a.prepare(`SELECT * FROM ${k}`).all()),/secret token body|private-artifact-id/);
+ assert.equal(x.observe({...r,revision:2,stage:'secret user text'},100),'unverified');
+});
+test('retained records cannot become liveness or pass off action as receipt',t=>{
+ const {x}=use(t);
+ assert.equal(x.observe(draft(qq,1,'running_record_only',100,'relay_accepted'),100),'unverified');
+ assert.equal(x.observe(draft(qq,1,'running_record_only'),100),'stored');
+ const c=x.claim(qq,100);
+ assert.equal(x.settle(qq,c.ticket,'delivered'),'not_authorized');
+ assert.equal(x.take(qq,c.ticket,100).text,'研究：最近记录为执行中');
+});
+test('a newer reading can invalidate a prepared handoff before release',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);const c=x.claim(qq,100);
+ assert.equal(y.observe(draft(qq,2,'provider_waits_for_input',101),101),'stored');
+ assert.equal(x.take(qq,c.ticket,101).status,'needs_fresh_read');
+ const next=y.claim(qq,101);assert.notEqual(next.ticket,c.ticket);
+ assert.equal(x.take(qq,next.ticket,101).text,'研究：执行方等待输入');
+});
+test('owner/grant revocation invalidates prepared ticket; unrelated channel progresses',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);const q=x.claim(qq,100);
+ assert.equal(y.revoke(qq.lane,dc.room,qq.grant),'not_authorized');
+ assert.equal(y.revoke(qq.lane,qq.owner,qq.grant),'revoked');
+ assert.equal(x.take(qq,q.ticket,101).status,'not_authorized');
+ assert.equal(x.settle(qq,q.ticket,'not_sent'),'not_sent');
+ const qq2={...qq,grant:2,scope:'fixture-qq-new-scope'};
+ assert.equal(y.register(qq2),'registered');
+ assert.equal(y.observe(draft(qq,2),101),'not_authorized');
+ assert.equal(x.claim(qq2,101).status,'needs_fresh_read');
+ assert.equal(x.observe(draft(dc,1,'provider_done_review_required'),100),'stored');
+ assert.equal(x.take(dc,x.claim(dc,100).ticket,100).text,'研究：执行结束 · 待验收');
+});
+test('unknown output stays held across a second SQLite connection; no blind retry',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);const c=x.claim(qq,100);x.take(qq,c.ticket,100);
+ assert.equal(x.settle(qq,c.ticket,'unknown'),'reconcile_existing_claim');
+ assert.equal(y.claim(qq,101).status,'reconcile_existing_claim');
+ assert.equal(y.take(qq,c.ticket,101).status,'not_authorized');
+ assert.equal(y.register({...qq,grant:2}),'claim_pending');
+ assert.equal(y.settle(dc,c.ticket,'delivered'),'not_authorized');
+ assert.equal(y.settle(qq,c.ticket,'delivered'),'delivered');
+ assert.equal(y.claim(qq,101).status,'unchanged');
+});
+test('expiry, backward records, other parties and stale state rejected',t=>{
+ const {x}=use(t);
+ assert.equal(x.observe(draft(qq,1,'queued',110),100),'unverified');
+ assert.equal(x.observe(draft(qq,1,'queued',69),100),'unverified');
+ assert.equal(x.observe(draft({...qq,owner:'fixture-other'},1,'queued',100),100),'not_authorized');
+ x.observe(draft(qq,2,'queued'),100);assert.equal(x.observe(draft(qq,1,'queued'),100),'stale');
+ const c=x.claim(qq,100);
+ assert.equal(x.take(qq,c.ticket,131).status,'needs_fresh_read');
+ assert.equal(x.claim(qq,131).status,'needs_fresh_read');
+ assert.equal(x.revoke(null,null,null),'not_authorized');
+});
+test('a receipt after a same-stage refresh does not trigger a repeat notice',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);const c=x.claim(qq,100);x.take(qq,c.ticket,100);
+ assert.equal(y.observe(draft(qq,2,'queued',101),101),'stored');
+ y.settle(qq,c.ticket,'delivered');
+ assert.equal(x.claim(qq,101).status,'unchanged');
+ assert.equal(y.observe(draft(qq,3,'provider_failed',102),102),'stored');
+ assert.equal(x.take(qq,x.claim(qq,102).ticket,102).text,'研究：执行未完成');
+});
+test('an ambiguous handoff remains locked after all local connections close',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'rv-stage-cold-')),file=join(dir,'stage.db');
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const a=new DatabaseSync(file),x=openStatusFence(a);
+ assert.equal(x.register(qq),'registered');x.observe(draft(qq),100);
+ const c=x.claim(qq,100);assert.equal(x.take(qq,c.ticket,100).status,'offline_handoff');
+ a.close();
+ const b=new DatabaseSync(file),y=openStatusFence(b);
+ try{
+  assert.equal(y.claim(qq,102).status,'reconcile_existing_claim');
+  assert.equal(y.take(qq,c.ticket,102).status,'not_authorized');
+  assert.equal(y.settle(qq,c.ticket,'not_sent'),'not_sent');
+  assert.equal(y.claim(qq,102).status,'closed_revision');
+ }finally{b.close();}
+});
+test('two rooms in one region may show the same coarse stage only with separate grants',t=>{
+ const {x}=use(t);
+ const second={...qq,lane:'fixture-second-lane',channel:'discord',room:'fixture-second-room',scope:'fixture-second-grant'};
+ assert.equal(x.register(second),'registered');
+ assert.equal(x.observe(draft(qq),100),'stored');
+ assert.equal(x.claim(second,100).status,'needs_fresh_read');
+ assert.equal(x.observe(draft({...second,scope:qq.scope}),100),'not_authorized');
+ assert.equal(x.observe(draft(second),100),'stored');
+ assert.equal(x.take(second,x.claim(second,100).ticket,100).text,'研究：等待接单');
+});
