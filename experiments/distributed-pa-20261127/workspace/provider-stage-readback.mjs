@@ -35,16 +35,24 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
  function accept(wrapper,e,at){
   if(!latest||own(wrapper,'local')!==latest)return 'older_poll';
   const {readSequence:n,receipt}=latest;latest=null;
-  const project=()=>{
+  const project=(prior=null)=>{
   const t=own(e,'transport');
   let stage=null;
   if(kind==='dsh'&&t===200){
-   const out=adapter.observe(n,own(e,'provenNode'),own(e,'body'));
+   const native=own(e,'body');
+   // Rehydrate the exact original's three safe ordering fields inside the
+   // winning SQLite transaction. A prior process's rejected reply cannot
+   // mutate this decoder, nor can a new replica forget the native revision.
+   const local=receipt?createNativeReadbackLab(binding):adapter;
+   if(receipt&&prior)local.observe(1,binding.node,{found:true,direction:'OUTGOING',peerNodeId:binding.peer,
+    delegationId:binding.delegation,deliveryStatus:prior.delivery,status:prior.execution,revision:prior.revision});
+   const out=local.observe(receipt?2:n,own(e,'provenNode'),native);
    if(out.connection==='current'){
     if(out.delivery==='DELIVERY_EXPIRED'&&out.execution==='FAILED')stage='provider_failed';
     else if(out.execution==='QUEUED')stage=out.delivery==='STORED_BY_RELAY'?'relay_stored':out.delivery==='RECEIVED_BY_NODE'?'receiver_received':'queued';
     else if(out.delivery==='RECEIVED_BY_NODE')stage=dsh.get(out.execution)??null;
     // A relay mailbox does not authenticate active execution.
+    if(receipt)return {stage,dsh:{delivery:out.delivery,execution:out.execution,revision:own(native,'revision')}};
    }
   }else if(kind==='openclaw'){
    const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);

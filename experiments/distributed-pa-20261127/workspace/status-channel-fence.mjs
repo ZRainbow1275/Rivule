@@ -21,7 +21,7 @@ export function openStatusFence(db){
   region TEXT NOT NULL, label TEXT NOT NULL, channel TEXT NOT NULL, room TEXT NOT NULL, scope TEXT NOT NULL,
   grant INTEGER NOT NULL, active INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
   stage TEXT, seen INTEGER, outgoing TEXT, last_state TEXT, terminal_stage TEXT,
-  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT, source_pin TEXT);
+  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT, source_pin TEXT, native_dsh TEXT);
  CREATE TABLE IF NOT EXISTS stage_claim (
   lane TEXT NOT NULL, grant INTEGER NOT NULL, revision INTEGER NOT NULL,
   ticket TEXT NOT NULL UNIQUE, state TEXT NOT NULL, stage TEXT NOT NULL,
@@ -31,7 +31,7 @@ export function openStatusFence(db){
   db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_cancelled')");
  }
  const existing=new Set(db.prepare('PRAGMA table_info(stage_room)').all().map(c=>c.name));
- for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT'])
+ for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT','native_dsh TEXT'])
   if(!existing.has(spec.split(' ')[0]))db.exec('ALTER TABLE stage_room ADD COLUMN '+spec);
  });
  const get=id=>db.prepare('SELECT * FROM stage_room WHERE lane=?').get(id);
@@ -56,7 +56,7 @@ export function openStatusFence(db){
    exec(`INSERT INTO stage_room(lane,owner,work,epoch,region,label,channel,room,scope,grant,active)
     VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(lane) DO UPDATE SET work=excluded.work,epoch=excluded.epoch,
     region=excluded.region,label=excluded.label,channel=excluded.channel,room=excluded.room,scope=excluded.scope,
-    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL,source_pin=NULL`,
+    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL,source_pin=NULL,native_dsh=NULL`,
     lane,owner,work,epoch,region,label,channel,room,scope,grant);
    return 'registered';
   });
@@ -126,7 +126,14 @@ export function openStatusFence(db){
    // Only trusted, synchronous adapter code is passed here. Recheck the
    // reservation before running it so a stale result never advances adapter
    // state in a losing replica, either.
-   const stage=project();
+   const projected=project(r.native_dsh===null?null:Object.freeze(JSON.parse(r.native_dsh)));
+   const stage=typeof projected==='string'?projected:own(projected,'stage');
+   const native=read(own(projected,'dsh'),['delivery','execution','revision']);
+   if(pin!==null&&['QUEUED_LOCAL','WAITING_FOR_PEER','STORED_BY_RELAY','RECEIVED_BY_NODE','DELIVERY_EXPIRED'].includes(native.delivery)&&
+     ['QUEUED','RUNNING','WAITING_HUMAN','COMPLETED','FAILED','CANCELED','REJECTED'].includes(native.execution)&&
+     Number.isSafeInteger(native.revision)&&native.revision>=0){
+    exec('UPDATE stage_room SET native_dsh=? WHERE lane=?',JSON.stringify(native),r.lane);
+   }
    return storeStage(r,revision,stages.has(stage)?stage:null,started,false);
   });
  }

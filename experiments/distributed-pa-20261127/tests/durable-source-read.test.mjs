@@ -135,3 +135,52 @@ test('legacy unbound status remains readable but cannot be inherited by a newly 
  const notice=f.claim(qq,101);
  A.equal(f.take(qq,notice.ticket,101).text,'研究：执行未完成');
 });
+
+test('cold observer keeps original native revision even when a newer local poll carries old provider state',t=>{
+ const open=withFile(t),a=open();a.f.register(qq);
+ const x=connect(a.f,qq,'dsh',ds);
+ A.equal(x.accept(x.issue(100),record('RUNNING',8),100),'stored');a.close();
+ const b=open(),y=connect(b.f,qq,'dsh',ds);
+ A.equal(y.accept(y.issue(101),record('WAITING_HUMAN',7),102),'held_without_source');
+ A.equal(b.f.claim(qq,102).status,'needs_fresh_read');
+ let last=JSON.parse(b.db.prepare('SELECT native_dsh FROM stage_room').get().native_dsh);
+ A.deepEqual(last,{delivery:'RECEIVED_BY_NODE',execution:'RUNNING',revision:8});
+ A.equal(y.accept(y.issue(103),record('WAITING_HUMAN',8),104),'held_without_source');
+ A.equal(y.accept(y.issue(105),record('WAITING_HUMAN',9),106),'stored');
+ A.match(b.f.take(qq,b.f.claim(qq,106).ticket,106).text,/执行方等待输入/);
+});
+test('native delivery advances at the same execution revision, but cannot retreat on another connection',t=>{
+ const open=withFile(t),a=open(),b=open();a.f.register(qq);
+ const x=connect(a.f,qq,'dsh',ds),y=connect(b.f,qq,'dsh',ds);
+ const relay=record('QUEUED',2);relay.body.deliveryStatus='STORED_BY_RELAY';
+ A.equal(x.accept(x.issue(100),relay,100),'stored');
+ A.equal(y.accept(y.issue(101),record('QUEUED',2),101),'stored');
+ const claim=b.f.claim(qq,101);A.equal(claim.status,'claimed');
+ A.equal(x.accept(x.issue(102),relay,103),'held_without_source');
+ A.equal(b.f.take(qq,claim.ticket,103).status,'not_authorized');
+ A.equal(y.accept(y.issue(104),record('RUNNING',3),104),'stored');
+ A.match(b.f.take(qq,b.f.claim(qq,104).ticket,104).text,/最近记录为执行中/);
+});
+test('relay-only running never becomes actionable, but its native revision is still ordered',t=>{
+ const open=withFile(t),{f,db}=open();f.register(qq);
+ const x=connect(f,qq,'dsh',ds);
+ const relay=record('RUNNING',4);relay.body.deliveryStatus='STORED_BY_RELAY';
+ relay.body.summary='fixture-private-summary';relay.body.outputs=['fixture-private-output'];
+ A.equal(x.accept(x.issue(100),relay,101),'held_without_source');
+ A.equal(f.claim(qq,101).status,'needs_fresh_read');
+ A.equal(x.accept(x.issue(102),record('QUEUED',3),103),'held_without_source');
+ A.equal(x.accept(x.issue(104),record('RUNNING',4),105),'stored');
+ A.doesNotMatch(db.prepare('SELECT native_dsh FROM stage_room').get().native_dsh,/private-|fixture-/);
+});
+test('a new authorized original has no inherited provider clock; independent A2A lane stays active',t=>{
+ const open=withFile(t),{f}=open();f.register(qq);f.register(dc);
+ const x=connect(f,qq,'dsh',ds),a2a=connect(f,dc,'openclaw',oa),r=a2a.issue(100);
+ A.equal(x.accept(x.issue(100),record('COMPLETED',12),101),'stored');
+ A.equal(a2a.accept(r,response(r,'TASK_STATE_COMPLETED',101),101),'stored');
+ const g={...qq,grant:2,epoch:2},s={...ds,epoch:2,delegation:'fixture-new-original'};
+ A.equal(f.register(g),'registered');const restart=connect(f,g,'dsh',s);
+ const raw=record('RUNNING',1);raw.body.delegationId=s.delegation;
+ A.equal(restart.accept(restart.issue(102),raw,102),'stored');
+ A.match(f.take(g,f.claim(g,102).ticket,102).text,/记录为执行中/);
+ A.match(f.take(dc,f.claim(dc,102).ticket,102).text,/待验收/);
+});
