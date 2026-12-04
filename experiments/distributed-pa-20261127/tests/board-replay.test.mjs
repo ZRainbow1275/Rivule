@@ -32,3 +32,16 @@ test('unauthorized and explicit-denial cards do not render stale or injected raw
  A.match(html,/&lt;img/);
  A.doesNotMatch(html,/<img|上次核对|执行结束|尚未交给发送方/);
 });
+test('workspace lineage becomes its own displayed row and clears only on the affected channel',()=>{
+ const [first,second,third,last]=renderReplay().split('<details').slice(1);
+ for(const html of [first,second]) {
+  A.match(html,/工作区来源[\s\S]+共用工作区/);
+  A.match(html,/工作区来源[\s\S]+从存档创建分支/);
+ }
+ for(const html of [third,last]){
+  A.equal((html.match(/工作区来源/g)||[]).length,1);
+  A.match(html,/共用工作区/);
+  A.doesNotMatch(html,/从存档创建分支/);
+ }
+ A.match(third,/原单读取需要授权[\s\S]+等待原回执/);
+});
