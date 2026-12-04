@@ -157,6 +157,26 @@ export function openStatusFence(db){
    return storeStage(r,revision,stages.has(stage)?stage:null,started,false);
   });
  }
+ // A board read does not reserve the source or release a notification.
+ // Report observation and receipt independently. The receipt is only for
+ // the board's existing notification and does not acknowledge provider execution.
+ function view(target,now){
+  const lane=own(target,'lane');
+  if(!id(lane)||!nat(now))return {status:'not_authorized'};
+  const row=db.prepare(`SELECT r.*,c.state AS outgoing_state FROM stage_room AS r
+   LEFT JOIN stage_claim AS c ON c.ticket=r.outgoing AND c.lane=r.lane AND c.grant=r.grant
+   WHERE r.lane=?`).get(lane);
+  if(!delivery(row,target))return {status:'not_authorized'};
+  const receipt=row.outgoing_state==='awaiting_receipt'?'awaiting_receipt':
+    row.outgoing_state==='prepared'?'prepared':null;
+  const label=labels.get(row.label);
+  const at=row.poll_token!==null?row.poll_at:row.seen;
+  const fresh=nat(at)&&now>=at&&now-at<=maxAge;
+  if(!fresh)return {status:'needs_fresh_read',label,receipt};
+  if(row.poll_token!==null)return {status:'checking_source',label,receipt};
+  if(!stages.has(row.stage))return {status:'source_unconfirmed',label,receipt};
+  return {status:'observed',label,stage:row.stage,text:stages.get(row.stage),receipt};
+ }
  function claim(target,now){
   const lane=own(target,'lane');
   if(!id(lane)||!nat(now))return {status:'not_authorized'};
@@ -206,5 +226,5 @@ export function openStatusFence(db){
    return receipt;
   });
  }
- return Object.freeze({register,revoke,reserveRead,settleRead,observe,claim,take,settle});
+ return Object.freeze({register,revoke,reserveRead,settleRead,observe,view,claim,take,settle});
 }

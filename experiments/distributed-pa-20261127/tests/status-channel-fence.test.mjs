@@ -124,3 +124,55 @@ test('two rooms in one region may show the same coarse stage only with separate 
  assert.equal(x.observe(draft(second),100),'stored');
  assert.equal(x.take(second,x.claim(second,100).ticket,100).text,'研究：等待接单');
 });
+
+test('read-only board separates source status and notification receipt across observers',t=>{
+ const {x,y,a}=use(t);
+ const rows=()=>JSON.stringify(['stage_room','stage_claim'].map(n=>a.prepare('SELECT * FROM '+n).all()));
+ x.observe(draft(qq,1,'running_record_only'),100);
+ x.observe(draft(dc,1,'provider_done_review_required'),100);
+ const state0=rows();
+ assert.deepEqual(y.view(qq,100),{status:'observed',label:'研究',stage:'running_record_only',text:'最近记录为执行中',receipt:null});
+ assert.deepEqual(y.view(dc,100),{status:'observed',label:'研究',stage:'provider_done_review_required',text:'执行结束 · 待验收',receipt:null});
+ for(const g of [{...qq,room:dc.room},{...qq,owner:dc.room},{...qq,scope:dc.scope},{...qq,region:'intl'},{...qq,grant:2},null])
+  assert.deepEqual(y.view(g,100),{status:'not_authorized'});
+ assert.equal(rows(),state0);
+ const claim=x.claim(qq,100);
+ assert.equal(y.view(qq,100).receipt,'prepared');
+ assert.equal(x.take(qq,claim.ticket,101).status,'offline_handoff');
+ assert.equal(y.view(qq,101).receipt,'awaiting_receipt');
+ assert.equal(y.view(dc,101).receipt,null);
+ assert.deepEqual(y.view(qq,132),{status:'needs_fresh_read',label:'研究',receipt:'awaiting_receipt'});
+ assert.equal(y.settle(qq,claim.ticket,'delivered'),'delivered');
+ assert.equal(x.view(qq,101).receipt,null);
+ assert.equal(x.claim(qq,101).status,'unchanged');
+});
+
+test('board never displays the old stage during a newer read or after a read failure',t=>{
+ const {x,y}=use(t);
+ const ticket=x.reserveRead(qq,100);assert(ticket);
+ assert.equal(x.settleRead(qq,ticket,101,()=> 'running_record_only'),'stored');
+ const read=y.reserveRead(qq,102);assert(read);
+ assert.deepEqual(x.view(qq,102),{status:'checking_source',label:'研究',receipt:null});
+ assert.equal(x.claim(qq,102).status,'checking_source');
+ assert.equal(x.view(qq,133).status,'needs_fresh_read');
+ assert.equal(x.settleRead(qq,read,103,()=>null),'held_without_source');
+ assert.deepEqual(y.view(qq,103),{status:'source_unconfirmed',label:'研究',receipt:null});
+ assert.equal(y.view(qq,101).status,'needs_fresh_read');
+ const retry=x.reserveRead(qq,104);
+ assert.equal(y.settleRead(qq,retry,105,()=> 'provider_done_review_required'),'stored');
+ assert.equal(x.view(qq,105).stage,'provider_done_review_required');
+});
+
+test('revocation hides receipt status and replica cannot restore a previous grant',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);
+ const {ticket}=x.claim(qq,100);
+ x.take(qq,ticket,101);
+ assert.equal(y.revoke(qq.lane,qq.owner,qq.grant),'revoked');
+ assert.deepEqual(x.view(qq,101),{status:'not_authorized'});
+ assert.equal(y.settle(qq,ticket,'not_sent'),'not_sent');
+ const replacement={...qq,grant:2,scope:'fixture-new-board'};
+ assert.equal(y.register(replacement),'registered');
+ assert.deepEqual(x.view(qq,102),{status:'not_authorized'});
+ assert.deepEqual(x.view(replacement,102),{status:'needs_fresh_read',label:'研究',receipt:null});
+});
