@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { viewBoardWithWorkspace } from './board-workspace-readback.mjs';
+import { createHash } from 'node:crypto';
+import { viewBoardWithArtifact } from './board-artifact-readback.mjs';
 import { openStatusFence } from './status-channel-fence.mjs';
 import { openDurableProviderStageProjection as connect } from './provider-stage-readback.mjs';
 
@@ -19,6 +20,18 @@ const workspaceEvidence={
  ],
  checkpoints:[{project,region:'fixture-intl',checkpoint:'fixture-saved',workspace:'fixture-dc-files',state:'saved'}]
 };
+// The lab's independent reads hash known synthetic bytes. No completed status
+// from either adapter is accepted as a substitute for an artifact read.
+const artifactPin=(target,session,workspace,checkpoint,bytes)=>({
+ ...target,project,session,workspace,checkpoint,outputRevision:1,digest:createHash('sha256').update(bytes).digest('hex')
+});
+const qqBytes=Buffer.from('example research draft'); const dcBytes=Buffer.from('example review bundle');
+const qqArtifact=artifactPin(qq,'fixture-qq-child','fixture-qq-files','fixture-qq-output',qqBytes);
+const dcArtifact=artifactPin(dc,'fixture-dc-child','fixture-dc-branch','fixture-dc-output',dcBytes);
+function witness(pin,stored,seen){
+ const digest=createHash('sha256').update(stored).digest('hex');
+ return {...pin,digest,seen,state:'verified_bytes',matchedBytes:digest===pin.digest,checkpointCommitted:true};
+}
 export function collectReplay() {
  const writer = new DatabaseSync(':memory:');
  try {
@@ -27,7 +40,12 @@ export function collectReplay() {
   const check = (actual,expected) => { if(actual !== expected) throw Error('replay step failed: '+expected); };
   const history = [];
   const add = (label,now) => {
-   const snapshot = viewBoardWithWorkspace(f,[{...qq,project},{...dc,project}],now,workspaceEvidence);
+   const snapshot = viewBoardWithArtifact(f,[{...qq,project},{...dc,project}],now,{
+    ...workspaceEvidence,manifests:[qqArtifact,dcArtifact],artifactReads:[
+     witness(qqArtifact,qqBytes,100),
+     ...(now>=101?[witness(dcArtifact,dcBytes,101)]:[])
+    ]
+   });
    check(snapshot.status,'snapshot');
    history.push({label, cards:snapshot.cards});
   };
@@ -63,6 +81,7 @@ const receipt = new Map([['prepared','尚未交给发送方'],['awaiting_receipt
 const workspaceLabels = new Map([
  ['project_workspace','项目工作区'],['shared_workspace','共用工作区'],['from_checkpoint','从存档创建分支']
 ]);
+const artifactLabels = new Map([['artifact_verified','产物已核对'],['artifact_unconfirmed','产物待核对']]);
 const esc = s => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function tile(card,channel) {
  const isHidden = card.status === 'not_authorized';
@@ -72,12 +91,14 @@ function tile(card,channel) {
  const source=card.workspaceLineage;
  const workspace = !isHidden&&!blocked&&(source?.status==='verified'?workspaceLabels.get(source.relation):
   source?.status==='lineage_unconfirmed'?'来源待核对':null);
+ const artifact = !blocked&&workspace?artifactLabels.get(card.artifact?.status):null;
  const previous = !blocked && card.status !== 'observed' && stage.get(card.previous?.stage);
  return `<article class="card" aria-label="${channel}">
  <h3>${channel}${isHidden||!label?'':' · '+label}</h3>${
  isHidden?'<p>无权限查看</p>':`<dl><dt>原单状态</dt><dd>${current??'当前未核实'}</dd>
  ${previous?`<dt>上次核对</dt><dd class="previous">${previous}</dd>`:''}
  ${workspace?`<dt>工作区来源</dt><dd>${workspace}</dd>`:''}
+ ${artifact?`<dt>产物</dt><dd>${artifact}</dd>`:''}
  <dt>通知</dt><dd>${receipt.get(card.receipt)??'无待处理回执'}</dd></dl>`}
  </article>`;
 }
@@ -102,5 +123,5 @@ export function renderReplay(history=collectReplay()) {
  dt{color:var(--muted);font-size:.85rem}dd{margin:0 0 .25rem;overflow-wrap:anywhere}.previous{color:var(--muted)}
  @media(max-width:520px){.grid{grid-template-columns:1fr}}
  </style></head><body><main><header><div class="eyebrow">Rivule / 离线实验</div>
- <h1>双渠道状态回放</h1><p>展开步骤，分别查看原单状态、工作区来源和通知回执。</p></header>${rows}</main></body></html>`;
+ <h1>双渠道状态回放</h1><p>展开步骤，分别查看原单状态、工作区来源、产物和通知回执。</p></header>${rows}</main></body></html>`;
 }
