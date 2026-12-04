@@ -83,15 +83,16 @@ const workspaceLabels = new Map([
 ]);
 const artifactLabels = new Map([['artifact_verified','产物已核对'],['artifact_unconfirmed','产物待核对']]);
 const esc = s => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-function tile(card,channel) {
+function tile(card,channel,splitReview=false) {
  const isHidden = card.status === 'not_authorized';
  const blocked = card.status === 'source_authorization_required';
- const current = card.status === 'observed' ? stage.get(card.stage) : status.get(card.status);
+ const current=card.status==='observed'?((splitReview||card.review)&&card.stage==='provider_done_review_required'?'执行结束':stage.get(card.stage)):status.get(card.status);
  const label = ['研究','复核'].includes(card.label) ? card.label : '';
  const source=card.workspaceLineage;
  const workspace = !isHidden&&!blocked&&(source?.status==='verified'?workspaceLabels.get(source.relation):
   source?.status==='lineage_unconfirmed'?'来源待核对':null);
  const artifact = !blocked&&workspace?artifactLabels.get(card.artifact?.status):null;
+ const review=!blocked&&artifact&&['review_available','accepted','changes_requested'].includes(card.review?.status)?card.review.text:null;
  const previous = !blocked && card.status !== 'observed' && stage.get(card.previous?.stage);
  return `<article class="card" aria-label="${channel}">
  <h3>${channel}${isHidden||!label?'':' · '+label}</h3>${
@@ -99,17 +100,18 @@ function tile(card,channel) {
  ${previous?`<dt>上次核对</dt><dd class="previous">${previous}</dd>`:''}
  ${workspace?`<dt>工作区来源</dt><dd>${workspace}</dd>`:''}
  ${artifact?`<dt>产物</dt><dd>${artifact}</dd>`:''}
+ ${review?`<dt>验收</dt><dd class="review">${esc(review)}</dd>`:''}
  <dt>通知</dt><dd>${receipt.get(card.receipt)??'无待处理回执'}</dd></dl>`}
  </article>`;
 }
-export function renderReplay(history=collectReplay()) {
+export function renderReplay(history=collectReplay(),options={}) {
  const rows = history.map(({label,cards},i)=>`<details${i===0?' open':''}><summary><span class="step">${i+1}</span><span>${esc(label)}</span></summary>
- <div class="grid">${tile(cards[0],'QQ')}${tile(cards[1],'Discord')}</div>
+ <div class="grid">${tile(cards[0],'QQ',options.splitReview)}${tile(cards[1],'Discord',options.splitReview)}</div>
  </details>`).join('\n');
  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
- <title>Rivule · 双渠道状态回放</title><style>
+ <title>Rivule · ${esc(options.title??'双渠道状态回放')}</title><style>
  :root{color-scheme:dark;--surface:#15222c;--line:#314754;--text:#ecf4f7;--muted:#b7cbd5;--accent:#9adbd2}
  *{box-sizing:border-box}body{margin:0;background:#0d181f;color:var(--text);font:16px/1.55 system-ui,sans-serif}
  main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{margin-bottom:1.5rem}
@@ -123,5 +125,5 @@ export function renderReplay(history=collectReplay()) {
  dt{color:var(--muted);font-size:.85rem}dd{margin:0 0 .25rem;overflow-wrap:anywhere}.previous{color:var(--muted)}
  @media(max-width:520px){.grid{grid-template-columns:1fr}}
  </style></head><body><main><header><div class="eyebrow">Rivule / 离线实验</div>
- <h1>双渠道状态回放</h1><p>展开步骤，分别查看原单状态、工作区来源、产物和通知回执。</p></header>${rows}</main></body></html>`;
+ <h1>${esc(options.title??'双渠道状态回放')}</h1><p>${esc(options.intro??'展开步骤，分别查看原单状态、工作区来源、产物和通知回执。')}</p></header>${rows}</main></body></html>`;
 }

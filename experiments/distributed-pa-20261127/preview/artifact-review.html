@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+ <title>Rivule · 双渠道验收回放</title><style>
+ :root{color-scheme:dark;--surface:#15222c;--line:#314754;--text:#ecf4f7;--muted:#b7cbd5;--accent:#9adbd2}
+ *{box-sizing:border-box}body{margin:0;background:#0d181f;color:var(--text);font:16px/1.55 system-ui,sans-serif}
+ main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{margin-bottom:1.5rem}
+ .eyebrow{color:var(--accent);font-weight:700}h1{font-size:clamp(1.45rem,5vw,2.45rem);margin:.25rem 0}p{margin:.3rem 0;color:var(--muted)}
+ details{margin:.65rem 0;border:1px solid var(--line);border-radius:.8rem;background:var(--surface)}
+ summary{padding:.75rem;cursor:pointer;font-weight:650}summary:focus-visible{outline:.16rem solid var(--accent);outline-offset:.18rem;border-radius:.7rem}
+ .step{display:inline-block;margin:0 .6rem 0 .3rem;color:var(--accent)}
+ .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding:0 .65rem .65rem}
+ .card{min-width:0;background:#101d25;border:1px solid var(--line);padding:.7rem;border-radius:.6rem}
+ h3{margin:0;color:var(--accent);font-size:1rem}dl{margin:.55rem 0 0;display:grid;gap:.2rem}
+ dt{color:var(--muted);font-size:.85rem}dd{margin:0 0 .25rem;overflow-wrap:anywhere}.previous{color:var(--muted)}
+ @media(max-width:520px){.grid{grid-template-columns:1fr}}
+ </style></head><body><main><header><div class="eyebrow">Rivule / 离线实验</div>
+ <h1>双渠道验收回放</h1><p>同一份产物才沿用同一个验收结果。展开每一步，对照原单、产物、验收与通知。</p></header><details open><summary><span class="step">1</span><span>都有产物，只有一单可验收</span></summary>
+ <div class="grid"><article class="card" aria-label="QQ">
+ <h3>QQ · 研究</h3><dl><dt>原单状态</dt><dd>最近记录为执行中</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ 
+ <dt>通知</dt><dd>无待处理回执</dd></dl>
+ </article><article class="card" aria-label="Discord">
+ <h3>Discord · 复核</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">待使用者验收</dd>
+ <dt>通知</dt><dd>等待原回执</dd></dl>
+ </article></div>
+ </details>
+<details><summary><span class="step">2</span><span>Discord 退回，通知仍等原回执</span></summary>
+ <div class="grid"><article class="card" aria-label="QQ">
+ <h3>QQ · 研究</h3><dl><dt>原单状态</dt><dd>最近记录为执行中</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ 
+ <dt>通知</dt><dd>无待处理回执</dd></dl>
+ </article><article class="card" aria-label="Discord">
+ <h3>Discord · 复核</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">退回修改</dd>
+ <dt>通知</dt><dd>等待原回执</dd></dl>
+ </article></div>
+ </details>
+<details><summary><span class="step">3</span><span>新稿到达，旧稿结论不沿用</span></summary>
+ <div class="grid"><article class="card" aria-label="QQ">
+ <h3>QQ · 研究</h3><dl><dt>原单状态</dt><dd>最近记录为执行中</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ 
+ <dt>通知</dt><dd>无待处理回执</dd></dl>
+ </article><article class="card" aria-label="Discord">
+ <h3>Discord · 复核</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">待使用者验收</dd>
+ <dt>通知</dt><dd>等待原回执</dd></dl>
+ </article></div>
+ </details>
+<details><summary><span class="step">4</span><span>Discord 新稿通过，QQ 刚进入验收</span></summary>
+ <div class="grid"><article class="card" aria-label="QQ">
+ <h3>QQ · 研究</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">待使用者验收</dd>
+ <dt>通知</dt><dd>无待处理回执</dd></dl>
+ </article><article class="card" aria-label="Discord">
+ <h3>Discord · 复核</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">已通过验收</dd>
+ <dt>通知</dt><dd>等待原回执</dd></dl>
+ </article></div>
+ </details>
+<details><summary><span class="step">5</span><span>Discord 撤下产物与验收结果</span></summary>
+ <div class="grid"><article class="card" aria-label="QQ">
+ <h3>QQ · 研究</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ <dt>产物</dt><dd>产物已核对</dd>
+ <dt>验收</dt><dd class="review">待使用者验收</dd>
+ <dt>通知</dt><dd>无待处理回执</dd></dl>
+ </article><article class="card" aria-label="Discord">
+ <h3>Discord · 复核</h3><dl><dt>原单状态</dt><dd>执行结束</dd>
+ 
+ <dt>工作区来源</dt><dd>项目工作区</dd>
+ 
+ 
+ <dt>通知</dt><dd>等待原回执</dd></dl>
+ </article></div>
+ </details></main></body></html>

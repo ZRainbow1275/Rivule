@@ -18,21 +18,29 @@ const validRow=v=>['lane','owner','work','scope','room','project'].every(k=>toke
 const validPin=p=>validRow(p)&&['session','workspace','checkpoint'].every(k=>token(p[k]))&&int(p.outputRevision)&&hex(p.digest);
 const maxAge=120;
 
+const verdicts=new Map([['accepted','已通过验收'],['changes_requested','退回修改']]);
 export function openDurableArtifactLedger(db,fence){
  db.exec(`CREATE TABLE IF NOT EXISTS fixture_artifact_ledger(
   identity TEXT PRIMARY KEY, lane TEXT NOT NULL UNIQUE, manifest TEXT NOT NULL,
   output_rev INTEGER NOT NULL, generation INTEGER NOT NULL DEFAULT 0,
   nonce_hash TEXT, started INTEGER, proof_state TEXT, checked INTEGER, hold INTEGER NOT NULL DEFAULT 0,
   touched INTEGER NOT NULL
+ );
+ CREATE TABLE IF NOT EXISTS fixture_artifact_review(
+  identity TEXT PRIMARY KEY, manifest_sha TEXT NOT NULL,
+  verdict TEXT NOT NULL, decided_at INTEGER NOT NULL
  )`);
  const get=db.prepare('SELECT * FROM fixture_artifact_ledger WHERE identity=?');
- const lane=db.prepare('SELECT manifest FROM fixture_artifact_ledger WHERE lane=?');
+ const lane=db.prepare('SELECT identity,manifest FROM fixture_artifact_ledger WHERE lane=?');
  const remove=db.prepare('DELETE FROM fixture_artifact_ledger WHERE lane=?');
  const add=db.prepare('INSERT INTO fixture_artifact_ledger(identity,lane,manifest,output_rev,touched) VALUES(?,?,?,?,?)');
  const advance=db.prepare(`UPDATE fixture_artifact_ledger SET manifest=?,output_rev=?,nonce_hash=NULL,started=NULL,
   proof_state=NULL,checked=NULL,touched=? WHERE identity=?`);
  const issue=db.prepare(`UPDATE fixture_artifact_ledger SET generation=?,nonce_hash=?,started=?,touched=? WHERE identity=?`);
  const write=db.prepare(`UPDATE fixture_artifact_ledger SET nonce_hash=NULL,started=NULL,proof_state=?,checked=?,hold=?,touched=? WHERE identity=?`);
+ const resolution=db.prepare('SELECT manifest_sha,verdict,decided_at FROM fixture_artifact_review WHERE identity=?');
+ const clearReview=db.prepare('DELETE FROM fixture_artifact_review WHERE identity=?');
+ const recordReview=db.prepare('INSERT INTO fixture_artifact_review(identity,manifest_sha,verdict,decided_at) VALUES(?,?,?,?)');
  const inside=(mode,fn)=>{
   db.exec(mode);
   try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}
@@ -53,12 +61,14 @@ export function openDurableArtifactLedger(db,fence){
     if(prior){
      const old=JSON.parse(prior.manifest);
      if(p.grant<=old.grant)return 'conflict';
+     clearReview.run(prior.identity);
      remove.run(p.lane);
     }
     add.run(id,p.lane,JSON.stringify(p),p.outputRevision,now);return 'pinned';
    }
    if(now<r.touched||p.outputRevision<r.output_rev)return 'stale';
    if(p.outputRevision===r.output_rev)return r.manifest===JSON.stringify(p)?'unchanged':'conflict';
+   clearReview.run(id);
    advance.run(JSON.stringify(p),p.outputRevision,now,id);return 'pinned';
   });
  }
@@ -93,22 +103,61 @@ export function openDurableArtifactLedger(db,fence){
    write.run(null,null,r.hold,now,id);return 'unconfirmed';
   });
  }
+ function project(requests,now,lineage){
+  const bindings=own(lineage,'bindings'),observations=own(lineage,'observations'),checkpoints=own(lineage,'checkpoints');
+  const ids=[...new Set(requests.filter(validRow).map(v=>digestKey(v,bound)))];
+  const rows=ids.length?db.prepare(`SELECT a.identity,a.manifest,a.proof_state,a.checked,a.hold,
+   a.nonce_hash IS NOT NULL AS pending,t.manifest_sha,t.verdict,t.decided_at FROM fixture_artifact_ledger AS a
+   LEFT JOIN fixture_artifact_review AS t ON a.identity=t.identity
+   WHERE a.identity IN (${ids.map(()=>'?').join(',')})`).all(...ids):[];
+  const byIdentity=new Map(),manifests=[],artifactReads=[];
+  for(const r of rows){
+   const p=JSON.parse(r.manifest);manifests.push(p);byIdentity.set(r.identity,r);
+   if(r.hold===1)artifactReads.push({...p,state:'forbidden'});
+   else if(r.proof_state==='verified_bytes')artifactReads.push({...p,state:'verified_bytes',seen:r.checked,matchedBytes:true,checkpointCommitted:true});
+  }
+  const original=viewBoardWithArtifact(fence,requests,now,{bindings,observations,checkpoints,manifests,artifactReads});
+  return {original,byIdentity};
+ }
+ function canReview(card){
+  return card?.status==='observed'&&card.artifact?.status==='artifact_verified'&&card.stage==='provider_done_review_required';
+ }
  function view(targets,now,lineage={}){
   if(!list(targets)||!int(now))return {status:'invalid_batch'};
-  const requests=copy(targets,bound),bindings=own(lineage,'bindings'),observations=own(lineage,'observations');
+  const requests=copy(targets,bound);
   return inside('BEGIN',()=>{
-   const id=[...new Set(requests.filter(validRow).map(v=>digestKey(v,bound)))];
-   const rows=id.length?db.prepare('SELECT manifest,proof_state,checked,hold FROM fixture_artifact_ledger WHERE identity IN ('+id.map(()=>'?').join(',')+')').all(...id):[];
-   const manifests=[],artifactReads=[];
-   for(const r of rows){
-    const p=JSON.parse(r.manifest);manifests.push(p);
-    if(r.hold===1)artifactReads.push({...p,state:'forbidden'});
-    else if(r.proof_state==='verified_bytes')artifactReads.push({...p,state:'verified_bytes',seen:r.checked,matchedBytes:true,checkpointCommitted:true});
-   }
-   // Same read transaction as the provider/receipt projection. Only lineage
-   // may come from the caller; it may not substitute independent byte proof.
-   return viewBoardWithArtifact(fence,requests,now,{bindings,observations,manifests,artifactReads});
+   const {original,byIdentity}=project(requests,now,lineage);
+   if(original.status!=='snapshot')return original;
+   return {...original,cards:original.cards.map((card,i)=>{
+    if(card.artifact?.status!=='artifact_verified')return card;
+    const r=byIdentity.get(digestKey(requests[i],bound));
+    if(r&&r.manifest_sha===hash(r.manifest)&&verdicts.has(r.verdict)&&r.decided_at<=now)
+     return {...card,review:{status:r.verdict,text:verdicts.get(r.verdict)}};
+    if(canReview(card)&&r&&!r.pending)return {...card,review:{status:'review_available',text:'待使用者验收'}};
+    return card;
+   })};
   });
  }
- return Object.freeze({pin,beginRead,finishRead,view});
+ // A real integration has to obtain the review action from a verified person.
+ // This local method exercises only one known hard-coded synthetic actor.
+ // Review is pinned to the exact output. It cannot send, settle the provider
+ // or change a notification's receipt.
+ function recordMockReview(input,choice,now,lineage={}){
+  const p=take(input,pinKeys),actor=own(choice,'actor'),verdict=own(choice,'verdict'),id=validPin(p)?digestKey(p,bound):null;
+  if(!id||!int(now)||!verdicts.has(verdict))return 'invalid';
+  if(actor!=='fixture-human-reviewer')return 'not_authorized';
+  return inside('BEGIN IMMEDIATE',()=>{
+   if(!authorized(p,now))return 'not_authorized';
+   const r=get.get(id), encoded=JSON.stringify(p);
+   if(!r||r.manifest!==encoded)return 'output_changed';
+   const {original}=project([take(p,bound)],now,lineage);
+   const card=original?.cards?.[0],manifest=hash(encoded);
+   if(card?.artifact?.status!=='artifact_verified'||r.nonce_hash!==null||now<r.touched)return 'requires_recheck';
+   const old=resolution.get(id);
+   if(old)return old.manifest_sha===manifest&&old.verdict===verdict&&now>=old.decided_at?'already_recorded':'review_conflict';
+   if(!canReview(card))return 'not_ready_for_review';
+   recordReview.run(id,manifest,verdict,now);return 'recorded';
+  });
+ }
+ return Object.freeze({pin,beginRead,finishRead,view,recordMockReview});
 }
