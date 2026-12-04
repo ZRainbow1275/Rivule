@@ -38,6 +38,7 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
   const project=(prior=null,priorTerminal=null)=>{
   const t=own(e,'transport');
   let stage=null;
+  if(receipt&&kind==='dsh'&&(t===401||t===403))return {stage:null,authorizationRequired:true};
   if(kind==='dsh'&&t===200){
    const native=own(e,'body');
    // Rehydrate the exact original's three safe ordering fields inside the
@@ -66,6 +67,7 @@ export function openProviderStageProjection(fence,targetArgs,kind,bindingArgs,in
    }
   }else if(kind==='openclaw'){
    const out=adapter.accept(own(wrapper,'native'),own(e,'binding'),own(e,'body'),t);
+   if(receipt&&out.connection==='authorization_required'&&(t===401||t===403))return {stage:null,authorizationRequired:true};
    if(out.connection==='original_task_read'){
     stage=a2a.get(out.lastProviderState)??null;
     if(receipt&&stage!==null)return {stage,a2a:out.lastProviderState};
