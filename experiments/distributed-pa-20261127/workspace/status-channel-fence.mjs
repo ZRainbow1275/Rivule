@@ -30,7 +30,7 @@ export function openStatusFence(db){
   region TEXT NOT NULL, label TEXT NOT NULL, channel TEXT NOT NULL, room TEXT NOT NULL, scope TEXT NOT NULL,
   grant INTEGER NOT NULL, active INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
   stage TEXT, seen INTEGER, outgoing TEXT, last_state TEXT, terminal_stage TEXT,
-  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT, source_pin TEXT, native_dsh TEXT, native_a2a_state TEXT);
+  poll_issued INTEGER, poll_at INTEGER, poll_token TEXT, source_pin TEXT, native_dsh TEXT, native_a2a_state TEXT, last_verified_stage TEXT, last_verified_at INTEGER);
  CREATE TABLE IF NOT EXISTS stage_claim (
   lane TEXT NOT NULL, grant INTEGER NOT NULL, revision INTEGER NOT NULL,
   ticket TEXT NOT NULL UNIQUE, state TEXT NOT NULL, stage TEXT NOT NULL,
@@ -40,7 +40,7 @@ export function openStatusFence(db){
   db.exec("UPDATE stage_room SET terminal_stage=stage WHERE stage IN ('provider_done_review_required','provider_failed','provider_interrupted','provider_cancelled')");
  }
  const existing=new Set(db.prepare('PRAGMA table_info(stage_room)').all().map(c=>c.name));
- for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT','native_dsh TEXT','native_a2a_state TEXT'])
+ for(const spec of ['poll_issued INTEGER','poll_at INTEGER','poll_token TEXT','source_pin TEXT','native_dsh TEXT','native_a2a_state TEXT','last_verified_stage TEXT','last_verified_at INTEGER'])
   if(!existing.has(spec.split(' ')[0]))db.exec('ALTER TABLE stage_room ADD COLUMN '+spec);
  });
  const get=id=>db.prepare('SELECT * FROM stage_room WHERE lane=?').get(id);
@@ -65,7 +65,7 @@ export function openStatusFence(db){
    exec(`INSERT INTO stage_room(lane,owner,work,epoch,region,label,channel,room,scope,grant,active)
     VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(lane) DO UPDATE SET work=excluded.work,epoch=excluded.epoch,
     region=excluded.region,label=excluded.label,channel=excluded.channel,room=excluded.room,scope=excluded.scope,
-    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL,source_pin=NULL,native_dsh=NULL,native_a2a_state=NULL`,
+    grant=excluded.grant,active=1,revision=0,stage=NULL,seen=NULL,last_state=NULL,terminal_stage=NULL,poll_issued=NULL,poll_at=NULL,poll_token=NULL,source_pin=NULL,native_dsh=NULL,native_a2a_state=NULL,last_verified_stage=NULL,last_verified_at=NULL`,
     lane,owner,work,epoch,region,label,channel,room,scope,grant);
    return 'registered';
   });
@@ -77,7 +77,7 @@ export function openStatusFence(db){
   return tx(()=>{
    const r=get(lane);
    if(r?.owner!==owner||r.grant!==grant||!r.active)return 'not_authorized';
-   exec('UPDATE stage_room SET active=0,stage=NULL,seen=NULL,poll_at=NULL,poll_token=NULL WHERE lane=?',lane);
+   exec('UPDATE stage_room SET active=0,stage=NULL,seen=NULL,poll_at=NULL,poll_token=NULL,last_verified_stage=NULL,last_verified_at=NULL WHERE lane=?',lane);
    return 'revoked';
   });
  }
@@ -100,6 +100,8 @@ export function openStatusFence(db){
   const terminal=!held&&terminalStates.has(stage)?stage:r.terminal_stage;
   exec('UPDATE stage_room SET revision=?,stage=?,seen=?,terminal_stage=?,poll_token=NULL WHERE lane=?',
    revision,held?null:stage,seen,terminal,r.lane);
+  if(!held&&r.source_pin!==null)
+   exec('UPDATE stage_room SET last_verified_stage=?,last_verified_at=? WHERE lane=?',stage,seen,r.lane);
   if(held&&r.outgoing&&query(r.outgoing)?.state==='prepared'){
    exec("UPDATE stage_claim SET state='superseded' WHERE ticket=?",r.outgoing);
    exec('UPDATE stage_room SET outgoing=NULL WHERE lane=?',r.lane);
@@ -186,9 +188,14 @@ export function openStatusFence(db){
   const label=labels.get(row.label);
   const at=row.poll_token!==null?row.poll_at:row.seen;
   const fresh=nat(at)&&now>=at&&now-at<=maxAge;
-  if(!fresh)return {status:'needs_fresh_read',label,receipt};
-  if(row.poll_token!==null)return {status:'checking_source',label,receipt};
-  if(!stages.has(row.stage))return {status:'source_unconfirmed',label,receipt};
+  // Previous proof is a non-actionable annotation, never a current stage.
+  // Only the pinned original can contribute; a change of grant discards it.
+  const previous=row.source_pin!==null&&stages.has(row.last_verified_stage)&&nat(row.last_verified_at)&&now>=row.last_verified_at
+   ?{stage:row.last_verified_stage,checkedAt:row.last_verified_at}:null;
+  const uncertain=status=>previous?{status,label,receipt,previous}:{status,label,receipt};
+  if(!fresh)return uncertain('needs_fresh_read');
+  if(row.poll_token!==null)return uncertain('checking_source');
+  if(!stages.has(row.stage))return uncertain('source_unconfirmed');
   return {status:'observed',label,stage:row.stage,text:stages.get(row.stage),receipt};
  }
  function claim(target,now){

@@ -286,3 +286,55 @@ test('expiration, active execution, and established ordinary terminal do not acq
  const w=f.claim(qq,103);A.equal(w.status,'claimed');
  A.equal(f.take(qq,w.ticket,103).text,'研究：执行未完成');
 });
+
+test('pinned board preserves last proven state across provider retention loss and a cold reopen without granting a new notice',t=>{
+ const open=withFile(t),a=open();
+ a.f.register(dc);a.f.register(qq);
+ const y=connect(a.f,dc,'openclaw',oa),done=y.issue(100);
+ A.equal(y.accept(done,response(done,'TASK_STATE_COMPLETED',102),102),'stored');
+ const stale={stage:'provider_done_review_required',checkedAt:100};
+ const notice=a.f.claim(dc,103);
+ A.equal(a.f.take(dc,notice.ticket,103).status,'offline_handoff');
+ a.close();
+ const b=open(),z=connect(b.f,dc,'openclaw',oa);
+ A.deepEqual(b.f.view(dc,131),{status:'needs_fresh_read',label:'研究',receipt:'awaiting_receipt',previous:stale});
+ const missing=z.issue(132);
+ A.equal(b.f.view(dc,133).status,'checking_source');
+ A.equal(z.accept(missing,{transport:200,binding:oa,body:{jsonrpc:'2.0',id:missing.native.requestId,error:{code:-32001,message:'fixture missing'}}},133),'held_without_source');
+ A.deepEqual(b.f.viewBoard([qq,dc],133).cards[1],{status:'source_unconfirmed',label:'研究',receipt:'awaiting_receipt',previous:stale});
+ A.equal(b.f.claim(dc,133).status,'reconcile_existing_claim');
+ A.equal(b.f.settle(dc,notice.ticket,'delivered'),'delivered');
+ A.equal(b.f.claim(dc,133).status,'needs_fresh_read');
+});
+
+test('stale, conflicting or late provider results do not overwrite last verified evidence',t=>{
+ const open=withFile(t),{f}=open();
+ f.register(qq);
+ const x=connect(f,qq,'dsh',ds);
+ let q=x.issue(100);A.equal(x.accept(q,record('RUNNING',5),101),'stored');
+ q=x.issue(102);A.equal(x.accept(q,record('QUEUED',4),103),'held_without_source');
+ A.deepEqual(f.view(qq,103).previous,{stage:'running_record_only',checkedAt:100});
+ q=x.issue(105);A.equal(x.accept(q,record('COMPLETED',6),140),'held_without_source');
+ A.deepEqual(f.view(qq,140).previous,{stage:'running_record_only',checkedAt:100});
+ A.equal(Object.hasOwn(f.view(qq,99),'previous'),false);
+ q=x.issue(141);A.equal(x.accept(q,record('COMPLETED',6),142),'stored');
+ A.equal(Object.hasOwn(f.view(qq,142),'previous'),false);
+ A.deepEqual(f.view(qq,172).previous,{stage:'provider_done_review_required',checkedAt:141});
+});
+
+test('authorization rotation removes historical evidence before accepting a different original',t=>{
+ const open=withFile(t),{f,db}=open();
+ f.register(qq);
+ let y=connect(f,qq,'dsh',ds),q=y.issue(100);
+ A.equal(y.accept(q,record('RUNNING',2),101),'stored');
+ A.deepEqual(f.view({...qq,room:'fixture-wrong-room'},140),{status:'not_authorized'});
+ A.equal(f.revoke(qq.lane,qq.owner,qq.grant),'revoked');
+ A.deepEqual(f.view(qq,140),{status:'not_authorized'});
+ A.equal(db.prepare('SELECT last_verified_stage AS s FROM stage_room WHERE lane=?').get(qq.lane).s,null);
+ const next={...qq,grant:2};
+ A.equal(f.register(next),'registered');
+ y=connect(f,next,'dsh',{...ds,delegation:'fixture-other-original'});q=y.issue(141);
+ A.equal(Object.hasOwn(f.view(next,142),'previous'),false);
+ A.equal(y.accept(q,record('COMPLETED',3),142),'held_without_source');
+ A.equal(Object.hasOwn(f.view(next,142),'previous'),false);
+});
