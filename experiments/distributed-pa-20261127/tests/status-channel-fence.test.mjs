@@ -50,8 +50,9 @@ test('a newer reading can invalidate a prepared handoff before release',t=>{
  const {x,y}=use(t);
  x.observe(draft(qq),100);const c=x.claim(qq,100);
  assert.equal(y.observe(draft(qq,2,'provider_waits_for_input',101),101),'stored');
- assert.equal(x.take(qq,c.ticket,101).status,'needs_fresh_read');
- const next=y.claim(qq,101);assert.notEqual(next.ticket,c.ticket);
+ assert.equal(x.view(qq,101).receipt,null);
+ const next=y.claim(qq,101);assert.equal(next.status,'claimed');assert.notEqual(next.ticket,c.ticket);
+ assert.equal(x.take(qq,c.ticket,101).status,'not_authorized');
  assert.equal(x.take(qq,next.ticket,101).text,'研究：执行方等待输入');
 });
 test('owner/grant revocation invalidates prepared ticket; unrelated channel progresses',t=>{
@@ -60,7 +61,7 @@ test('owner/grant revocation invalidates prepared ticket; unrelated channel prog
  assert.equal(y.revoke(qq.lane,dc.room,qq.grant),'not_authorized');
  assert.equal(y.revoke(qq.lane,qq.owner,qq.grant),'revoked');
  assert.equal(x.take(qq,q.ticket,101).status,'not_authorized');
- assert.equal(x.settle(qq,q.ticket,'not_sent'),'not_sent');
+ assert.equal(x.settle(qq,q.ticket,'not_sent'),'not_authorized');
  const qq2={...qq,grant:2,scope:'fixture-qq-new-scope'};
  assert.equal(y.register(qq2),'registered');
  assert.equal(y.observe(draft(qq,2),101),'not_authorized');
@@ -219,4 +220,59 @@ test('board bounds its reads and leaves expired/pending observations independent
  assert.deepEqual(y.viewBoard([qq],NaN),{status:'invalid_batch'});
  const input=[qq];Object.defineProperty(input,0,{get(){throw Error('unsafe slot')}});
  assert.deepEqual(y.viewBoard(input,131),{status:'snapshot',cards:[{status:'not_authorized'}]});
+});
+
+test('a crashed preparation expires without an acknowledgment, but a backward clock cannot discard it',t=>{
+ const {x,y,a}=use(t);
+ x.observe(draft(qq),100);
+ const first=x.claim(qq,100);
+ assert.equal(y.take(qq,first.ticket,99).status,'needs_fresh_read');
+ assert.equal(y.view(qq,100).receipt,'prepared');
+ assert.equal(y.view(qq,131).receipt,null);
+ assert.equal(y.claim(qq,131).status,'needs_fresh_read');
+ assert.equal(a.prepare('SELECT state FROM stage_claim WHERE ticket=?').get(first.ticket).state,'superseded');
+ assert.equal(y.observe(draft(qq,2,'running_record_only',133),133),'stored');
+ const next=y.claim(qq,133);
+ assert.equal(next.status,'claimed');
+ assert.notEqual(next.ticket,first.ticket);
+ assert.equal(x.take(qq,first.ticket,133).status,'not_authorized');
+ assert.equal(y.take(qq,next.ticket,133).status,'offline_handoff');
+});
+
+test('an unsent grant can rotate immediately; an already-released one still awaits its original receipt',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);
+ const old=x.claim(qq,100);
+ const replacement={...qq,grant:2,scope:'fixture-replacement-scope'};
+ assert.equal(y.register(replacement),'registered');
+ assert.equal(x.take(qq,old.ticket,101).status,'not_authorized');
+ assert.equal(y.observe(draft(replacement,1,'queued',101),101),'stored');
+ const newNotice=y.claim(replacement,101);
+ assert.equal(y.take(replacement,newNotice.ticket,101).status,'offline_handoff');
+ const third={...replacement,grant:3};
+ assert.equal(x.register(third),'claim_pending');
+ assert.equal(y.claim(replacement,200).status,'reconcile_existing_claim');
+ assert.equal(y.settle(replacement,newNotice.ticket,'unknown'),'reconcile_existing_claim');
+ assert.equal(x.register(third),'claim_pending');
+ assert.equal(x.settle(replacement,newNotice.ticket,'not_sent'),'not_sent');
+ assert.equal(y.register(third),'registered');
+ assert.deepEqual(y.view(replacement,200),{status:'not_authorized'});
+});
+
+test('a successful same-stage refresh replaces an unreleased preparation but does not duplicate a handed-off one',t=>{
+ const {x,y}=use(t);
+ const t1=x.reserveRead(qq,100);
+ assert.equal(x.settleRead(qq,t1,100,()=> 'running_record_only'),'stored');
+ const first=x.claim(qq,100);
+ const t2=y.reserveRead(qq,101);
+ assert.equal(y.take(qq,first.ticket,101).status,'checking_source');
+ assert.equal(y.settleRead(qq,t2,101,()=> 'running_record_only'),'stored');
+ const second=y.claim(qq,101);
+ assert.notEqual(first.ticket,second.ticket);
+ assert.equal(y.take(qq,second.ticket,101).status,'offline_handoff');
+ const t3=x.reserveRead(qq,102);
+ assert.equal(x.settleRead(qq,t3,102,()=> 'running_record_only'),'stored');
+ assert.equal(x.claim(qq,102).status,'reconcile_existing_claim');
+ assert.equal(y.settle(qq,second.ticket,'delivered'),'delivered');
+ assert.equal(x.claim(qq,103).status,'unchanged');
 });

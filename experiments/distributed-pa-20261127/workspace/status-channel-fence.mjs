@@ -50,6 +50,17 @@ export function openStatusFence(db){
   db.exec('BEGIN IMMEDIATE');
   try{const x=fn(); db.exec('COMMIT');return x;}catch(e){db.exec('ROLLBACK');throw e;}
  }
+ // Preparation is local and has not emitted text yet. Once `take`
+ // succeeds, never reclaim the handoff without an explicit receipt.
+ function discardPrepared(row){
+  if(!row?.outgoing)return false;
+  const c=query(row.outgoing);
+  if(c?.state!=='prepared'||c.lane!==row.lane||c.grant!==row.grant)return false;
+  exec("UPDATE stage_claim SET state='superseded' WHERE ticket=?",c.ticket);
+  exec('UPDATE stage_room SET outgoing=NULL WHERE lane=?',row.lane);
+  row.outgoing=null;
+  return true;
+ }
  function register(g){
   const {lane,owner,work,epoch,region,label,channel,room,scope,grant,destRegion}=read(g,['lane','owner','work','epoch','region','label','channel','room','scope','grant','destRegion']);
   if(![lane,owner,work,room,scope].every(id)||!nat(grant)||!nat(epoch)||!['domestic','intl'].includes(region)
@@ -61,7 +72,7 @@ export function openStatusFence(db){
    if(row&&(grant<=row.grant||epoch<row.epoch))return 'not_authorized';
    // A new generation never inherits stage or queued work. An unresolved
    // outbound claim keeps its original hold until explicitly reconciled.
-   if(row?.outgoing)return 'claim_pending';
+   if(row?.outgoing&&!discardPrepared(row))return 'claim_pending';
    exec(`INSERT INTO stage_room(lane,owner,work,epoch,region,label,channel,room,scope,grant,active)
     VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(lane) DO UPDATE SET work=excluded.work,epoch=excluded.epoch,
     region=excluded.region,label=excluded.label,channel=excluded.channel,room=excluded.room,scope=excluded.scope,
@@ -77,6 +88,7 @@ export function openStatusFence(db){
   return tx(()=>{
    const r=get(lane);
    if(r?.owner!==owner||r.grant!==grant||!r.active)return 'not_authorized';
+   discardPrepared(r);
    exec('UPDATE stage_room SET active=0,stage=NULL,seen=NULL,poll_at=NULL,poll_token=NULL,last_verified_stage=NULL,last_verified_at=NULL,source_auth_hold=NULL WHERE lane=?',lane);
    return 'revoked';
   });
@@ -102,10 +114,9 @@ export function openStatusFence(db){
    revision,held?null:stage,seen,terminal,r.lane);
   if(!held&&r.source_pin!==null)
    exec('UPDATE stage_room SET last_verified_stage=?,last_verified_at=?,source_auth_hold=NULL WHERE lane=?',stage,seen,r.lane);
-  if(held&&r.outgoing&&query(r.outgoing)?.state==='prepared'){
-   exec("UPDATE stage_claim SET state='superseded' WHERE ticket=?",r.outgoing);
-   exec('UPDATE stage_room SET outgoing=NULL WHERE lane=?',r.lane);
-  }
+  // Any settled newer revision makes an unissued ticket obsolete, even if
+  // the source text has not changed. An already-released handoff remains untouched.
+  discardPrepared(r);
   // In-flight uncertainty remains held; read failure says nothing about delivery.
   return held?'held_without_source':'stored';
  }
@@ -190,7 +201,7 @@ export function openStatusFence(db){
   if(!nat(now))return {status:'not_authorized'};
   if(!delivery(row,target))return {status:'not_authorized'};
   const receipt=row.outgoing_state==='awaiting_receipt'?'awaiting_receipt':
-    row.outgoing_state==='prepared'?'prepared':null;
+    row.outgoing_state==='prepared'&&nat(row.seen)&&now>=row.seen&&now-row.seen<=maxAge?'prepared':null;
   const label=labels.get(row.label);
   const at=row.poll_token!==null?row.poll_at:row.seen;
   const fresh=nat(at)&&now>=at&&now-at<=maxAge;
@@ -211,7 +222,9 @@ export function openStatusFence(db){
   return tx(()=>{
    const r=get(lane);
    if(!delivery(r,target))return {status:'not_authorized'};
-   if(r.outgoing)return {status:'reconcile_existing_claim'};
+   if(r.outgoing){
+    if(!(nat(r.seen)&&now-r.seen>maxAge&&discardPrepared(r)))return {status:'reconcile_existing_claim'};
+   }
    if(r.poll_token!==null)return {status:now-r.poll_at>maxAge?'needs_fresh_read':'checking_source'};
    if(!r.stage||now<r.seen||now-r.seen>maxAge)return {status:'needs_fresh_read'};
    // Do not send repeated readbacks of the same status. For an A → B → A
@@ -231,9 +244,9 @@ export function openStatusFence(db){
    const r=get(lane),c=query(ticket);
    if(!delivery(r,target)||r.outgoing!==ticket||c?.state!=='prepared')return {status:'not_authorized'};
    if(r.poll_token!==null)return {status:now-r.poll_at>maxAge?'needs_fresh_read':'checking_source'};
-   if(c.revision!==r.revision||now<r.seen||now-r.seen>maxAge){
-    exec("UPDATE stage_claim SET state='superseded' WHERE ticket=?",ticket);
-    exec('UPDATE stage_room SET outgoing=NULL WHERE lane=?',lane);
+   if(now<r.seen)return {status:'needs_fresh_read'};
+   if(c.revision!==r.revision||now-r.seen>maxAge){
+    discardPrepared(r);
     return {status:'needs_fresh_read'};
    }
    exec("UPDATE stage_claim SET state='awaiting_receipt' WHERE ticket=?",ticket);
