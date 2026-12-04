@@ -19,8 +19,9 @@ const validPin=p=>validRow(p)&&['session','workspace','checkpoint'].every(k=>tok
 const maxAge=120;
 
 const verdicts=new Map([['accepted','已通过验收'],['changes_requested','退回修改']]);
-export function openDurableArtifactLedger(db,fence){
- db.exec(`CREATE TABLE IF NOT EXISTS fixture_artifact_ledger(
+export function openDurableArtifactLedger(db,fence,{strictReviewGrants=false}={}){
+ db.exec('BEGIN IMMEDIATE');
+ try{db.exec(`CREATE TABLE IF NOT EXISTS fixture_artifact_ledger(
   identity TEXT PRIMARY KEY, lane TEXT NOT NULL UNIQUE, manifest TEXT NOT NULL,
   output_rev INTEGER NOT NULL, generation INTEGER NOT NULL DEFAULT 0,
   nonce_hash TEXT, started INTEGER, proof_state TEXT, checked INTEGER, hold INTEGER NOT NULL DEFAULT 0,
@@ -29,7 +30,21 @@ export function openDurableArtifactLedger(db,fence){
  CREATE TABLE IF NOT EXISTS fixture_artifact_review(
   identity TEXT PRIMARY KEY, manifest_sha TEXT NOT NULL,
   verdict TEXT NOT NULL, decided_at INTEGER NOT NULL
+ );
+ CREATE TABLE IF NOT EXISTS fixture_artifact_review_grant(
+  identity TEXT PRIMARY KEY, revision INTEGER NOT NULL, reviewer TEXT NOT NULL,
+  manifest_sha TEXT NOT NULL, issued_at INTEGER NOT NULL, expires INTEGER NOT NULL, active INTEGER NOT NULL
+ );
+ CREATE TABLE IF NOT EXISTS fixture_artifact_review_policy(
+  singleton INTEGER PRIMARY KEY CHECK(singleton=1), strict INTEGER NOT NULL
  )`);
+ db.prepare('INSERT OR IGNORE INTO fixture_artifact_review_policy VALUES(1,?)').run(strictReviewGrants?1:0);
+ if(db.prepare('SELECT strict FROM fixture_artifact_review_policy WHERE singleton=1').get().strict!==(strictReviewGrants?1:0))
+  throw new Error('Review policy differs from the persisted fixture');
+ if(!db.prepare('PRAGMA table_info(fixture_artifact_review)').all().some(r=>r.name==='action_sha')){
+  db.exec('ALTER TABLE fixture_artifact_review ADD COLUMN action_sha TEXT');
+ }
+ db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
  const get=db.prepare('SELECT * FROM fixture_artifact_ledger WHERE identity=?');
  const lane=db.prepare('SELECT identity,manifest FROM fixture_artifact_ledger WHERE lane=?');
  const remove=db.prepare('DELETE FROM fixture_artifact_ledger WHERE lane=?');
@@ -38,9 +53,14 @@ export function openDurableArtifactLedger(db,fence){
   proof_state=NULL,checked=NULL,touched=? WHERE identity=?`);
  const issue=db.prepare(`UPDATE fixture_artifact_ledger SET generation=?,nonce_hash=?,started=?,touched=? WHERE identity=?`);
  const write=db.prepare(`UPDATE fixture_artifact_ledger SET nonce_hash=NULL,started=NULL,proof_state=?,checked=?,hold=?,touched=? WHERE identity=?`);
- const resolution=db.prepare('SELECT manifest_sha,verdict,decided_at FROM fixture_artifact_review WHERE identity=?');
+ const resolution=db.prepare('SELECT manifest_sha,verdict,decided_at,action_sha FROM fixture_artifact_review WHERE identity=?');
  const clearReview=db.prepare('DELETE FROM fixture_artifact_review WHERE identity=?');
- const recordReview=db.prepare('INSERT INTO fixture_artifact_review(identity,manifest_sha,verdict,decided_at) VALUES(?,?,?,?)');
+ const recordReview=db.prepare('INSERT INTO fixture_artifact_review(identity,manifest_sha,verdict,decided_at,action_sha) VALUES(?,?,?,?,?)');
+ const reviewerGrant=db.prepare('SELECT * FROM fixture_artifact_review_grant WHERE identity=?');
+ const holdGrant=db.prepare('UPDATE fixture_artifact_review_grant SET active=0 WHERE identity=?');
+ const upsertGrant=db.prepare(`INSERT INTO fixture_artifact_review_grant VALUES(?,?,?,?,?,?,1)
+  ON CONFLICT(identity) DO UPDATE SET revision=excluded.revision,reviewer=excluded.reviewer,
+   manifest_sha=excluded.manifest_sha,issued_at=excluded.issued_at,expires=excluded.expires,active=1`);
  const inside=(mode,fn)=>{
   db.exec(mode);
   try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}
@@ -61,14 +81,14 @@ export function openDurableArtifactLedger(db,fence){
     if(prior){
      const old=JSON.parse(prior.manifest);
      if(p.grant<=old.grant)return 'conflict';
-     clearReview.run(prior.identity);
+     clearReview.run(prior.identity);holdGrant.run(prior.identity);
      remove.run(p.lane);
     }
     add.run(id,p.lane,JSON.stringify(p),p.outputRevision,now);return 'pinned';
    }
    if(now<r.touched||p.outputRevision<r.output_rev)return 'stale';
    if(p.outputRevision===r.output_rev)return r.manifest===JSON.stringify(p)?'unchanged':'conflict';
-   clearReview.run(id);
+   clearReview.run(id);holdGrant.run(id);
    advance.run(JSON.stringify(p),p.outputRevision,now,id);return 'pinned';
   });
  }
@@ -144,20 +164,68 @@ export function openDurableArtifactLedger(db,fence){
  // or change a notification's receipt.
  function recordMockReview(input,choice,now,lineage={}){
   const p=take(input,pinKeys),actor=own(choice,'actor'),verdict=own(choice,'verdict'),id=validPin(p)?digestKey(p,bound):null;
+  const revision=own(choice,'grantRevision'),intent=own(choice,'actionId');
   if(!id||!int(now)||!verdicts.has(verdict))return 'invalid';
-  if(actor!=='fixture-human-reviewer')return 'not_authorized';
+  if(strictReviewGrants?(!token(actor)||!int(revision)||!token(intent)):actor!=='fixture-human-reviewer')return 'not_authorized';
   return inside('BEGIN IMMEDIATE',()=>{
    if(!authorized(p,now))return 'not_authorized';
-   const r=get.get(id), encoded=JSON.stringify(p);
+   const r=get.get(id), encoded=JSON.stringify(p),manifest=hash(encoded);
+   if(strictReviewGrants&&!grantAllows(id,actor,revision,manifest,now))return 'not_authorized';
    if(!r||r.manifest!==encoded)return 'output_changed';
    const {original}=project([take(p,bound)],now,lineage);
-   const card=original?.cards?.[0],manifest=hash(encoded);
+   const card=original?.cards?.[0];
+   const action=strictReviewGrants?hash(JSON.stringify([actor,revision,intent,manifest])):null;
    if(card?.artifact?.status!=='artifact_verified'||r.nonce_hash!==null||now<r.touched)return 'requires_recheck';
    const old=resolution.get(id);
-   if(old)return old.manifest_sha===manifest&&old.verdict===verdict&&now>=old.decided_at?'already_recorded':'review_conflict';
+   if(old)return old.manifest_sha===manifest&&old.verdict===verdict&&old.action_sha===action&&now>=old.decided_at?'already_recorded':'review_conflict';
    if(!canReview(card))return 'not_ready_for_review';
-   recordReview.run(id,manifest,verdict,now);return 'recorded';
+   recordReview.run(id,manifest,verdict,now,action);return 'recorded';
   });
  }
- return Object.freeze({pin,beginRead,finishRead,view,recordMockReview});
+ function grantAllows(id,actor,revision,manifest,now){
+  const g=reviewerGrant.get(id);
+  return g?.active===1&&g.reviewer===actor&&g.revision===revision&&g.manifest_sha===manifest&&now>=g.issued_at&&g.expires>=now;
+ }
+ // Synthetic room owner only. No app connector, incoming identity token or
+ // provider control can call this as a production authorization path.
+ function configureMockReviewer(input,request,now){
+  const p=take(input,pinKeys),{owner,reviewer,revision,expires}=take(request,['owner','reviewer','revision','expires']);
+  if(!strictReviewGrants||!validPin(p)||owner!==p.owner||!token(reviewer)||!reviewer.startsWith("fixture-reviewer-")||reviewer===owner||
+     !int(revision)||!int(now)||!int(expires)||expires<=now||expires-now>90)return 'not_authorized';
+  return inside('BEGIN IMMEDIATE',()=>{
+   if(!authorized(p,now))return 'not_authorized';
+   const id=digestKey(p,bound),r=get.get(id),old=reviewerGrant.get(id);
+   if(!r||r.manifest!==JSON.stringify(p)||now<r.touched)return 'output_changed';
+   if(old&&(old.revision>=revision||old.issued_at>now))return 'stale_grant';
+   upsertGrant.run(id,revision,reviewer,hash(r.manifest),now,expires);
+   return 'granted';
+  });
+ }
+ function revokeMockReviewer(input,request,now){
+  const p=take(input,pinKeys),{owner,revision}=take(request,['owner','revision']);
+  if(!strictReviewGrants||!validPin(p)||owner!==p.owner||!int(revision)||!int(now))return 'not_authorized';
+  return inside('BEGIN IMMEDIATE',()=>{
+   if(!authorized(p,now))return 'not_authorized';
+   const id=digestKey(p,bound),r=get.get(id),g=reviewerGrant.get(id);
+   if(!r||r.manifest!==JSON.stringify(p)||!g||g.active!==1||g.revision!==revision||now<g.issued_at)return 'not_authorized';
+   holdGrant.run(id);return 'revoked';
+  });
+ }
+ function readMockReviewReceipt(input,request,now,lineage={}){
+  const p=take(input,pinKeys),{actor,grantRevision,actionId}=take(request,['actor','grantRevision','actionId']);
+  if(!strictReviewGrants||!validPin(p)||!token(actor)||!int(grantRevision)||!token(actionId)||!int(now))return {status:'not_authorized'};
+  return inside('BEGIN',()=>{
+   const id=digestKey(p,bound),manifest=hash(JSON.stringify(p));
+   if(!authorized(p,now)||!grantAllows(id,actor,grantRevision,manifest,now))return {status:'not_authorized'};
+   const r=get.get(id); if(!r||r.manifest!==JSON.stringify(p)||now<r.touched)return {status:'not_authorized'};
+   const {original}=project([take(p,bound)],now,lineage);
+   if(original?.cards?.[0]?.artifact?.status!=='artifact_verified')return {status:'requires_recheck'};
+   const prior=resolution.get(id);
+   const action=hash(JSON.stringify([actor,grantRevision,actionId,manifest]));
+   if(prior?.manifest_sha!==manifest||prior.action_sha!==action||prior.decided_at>now||!verdicts.has(prior.verdict))
+    return {status:'no_receipt'};
+   return {status:'recorded',verdict:prior.verdict};
+  });
+ }
+ return Object.freeze({pin,beginRead,finishRead,view,recordMockReview,configureMockReviewer,revokeMockReviewer,readMockReviewReceipt});
 }
