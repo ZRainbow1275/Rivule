@@ -176,3 +176,47 @@ test('revocation hides receipt status and replica cannot restore a previous gran
  assert.deepEqual(x.view(qq,102),{status:'not_authorized'});
  assert.deepEqual(x.view(replacement,102),{status:'needs_fresh_read',label:'研究',receipt:null});
 });
+
+test('board reads two separate grants in one SELECT, preserving caller order and independent receipts',t=>{
+ const {x,y,b}=use(t);
+ assert.equal(x.observe(draft(qq),100),'stored');
+ const c=x.claim(qq,100);x.take(qq,c.ticket,100);
+ assert.equal(x.observe(draft(dc,1,'provider_done_review_required'),100),'stored');
+ let q=0;
+ const db={exec:(...args)=>b.exec(...args),prepare:(sql)=>{
+  if(sql.startsWith('SELECT r.'))q++;
+  return b.prepare(sql);
+ }};
+ const board=openStatusFence(db);
+ const before=b.prepare('SELECT total_changes() AS n').get().n;
+ assert.deepEqual(board.viewBoard([dc,qq,dc],101),{status:'snapshot',cards:[y.view(dc,101),y.view(qq,101),y.view(dc,101)]});
+ assert.equal(q,1);
+ assert.equal(before,b.prepare('SELECT total_changes() AS n').get().n);
+});
+
+test('board does not reveal lane existence or credentials across rooms, scopes or revoked grants',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);x.observe(draft(dc),100);
+ const bad={status:'not_authorized'};
+ assert.equal(x.revoke(qq.lane,qq.owner,qq.grant),'revoked');
+ const qq2={...qq,grant:2,scope:'fixture-qq-new-scope'};
+ assert.equal(y.register(qq2),'registered');
+ assert.deepEqual(x.viewBoard([qq,{...dc,scope:qq.scope},{...dc,room:qq.room},
+  {...dc,region:'domestic'},{...dc,lane:'fixture-nonexistent'},dc,qq2],100),
+  {status:'snapshot',cards:[bad,bad,bad,bad,bad,y.view(dc,100),y.view(qq2,100)]});
+});
+
+test('board bounds its reads and leaves expired/pending observations independent',t=>{
+ const {x,y}=use(t);
+ x.observe(draft(qq),100);x.observe(draft(dc),100);
+ const pending=x.reserveRead(dc,125);assert.ok(pending);
+ assert.deepEqual(y.viewBoard([qq,dc],131),{status:'snapshot',cards:[
+  {status:'needs_fresh_read',label:'研究',receipt:null},
+  {status:'checking_source',label:'研究',receipt:null}
+ ]});
+ assert.deepEqual(y.viewBoard([],131),{status:'snapshot',cards:[]});
+ assert.deepEqual(y.viewBoard(Array(33).fill(qq),131),{status:'invalid_batch'});
+ assert.deepEqual(y.viewBoard([qq],NaN),{status:'invalid_batch'});
+ const input=[qq];Object.defineProperty(input,0,{get(){throw Error('unsafe slot')}});
+ assert.deepEqual(y.viewBoard(input,131),{status:'snapshot',cards:[{status:'not_authorized'}]});
+});

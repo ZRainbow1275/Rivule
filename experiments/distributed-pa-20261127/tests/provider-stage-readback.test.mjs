@@ -78,7 +78,7 @@ test('missing original task is read uncertainty, never a new dispatch',t=>{
  const {f,d}=setup(t);
  const req=d.issue();assert.equal(d.accept(req,{transport:200,binding:oa,body:{jsonrpc:'2.0',id:req.native.requestId,error:{code:-32001}}},101),'held_without_source');
  assert.equal(f.claim(cd,101).status,'needs_fresh_read');
- assert.deepEqual(Object.keys(f),['register','revoke','reserveRead','settleRead','observe','view','claim','take','settle']);
+ assert.deepEqual(Object.keys(f),['register','revoke','reserveRead','settleRead','observe','view','viewBoard','claim','take','settle']);
 });
 test('older offline database keeps terminal history when adding the projection guard',t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());

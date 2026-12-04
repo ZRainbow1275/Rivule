@@ -160,12 +160,26 @@ export function openStatusFence(db){
  // A board read does not reserve the source or release a notification.
  // Report observation and receipt independently. The receipt is only for
  // the board's existing notification and does not acknowledge provider execution.
+ const boardSelect=`SELECT r.*,c.state AS outgoing_state FROM stage_room AS r
+   LEFT JOIN stage_claim AS c ON c.ticket=r.outgoing AND c.lane=r.lane AND c.grant=r.grant`;
  function view(target,now){
   const lane=own(target,'lane');
   if(!id(lane)||!nat(now))return {status:'not_authorized'};
-  const row=db.prepare(`SELECT r.*,c.state AS outgoing_state FROM stage_room AS r
-   LEFT JOIN stage_claim AS c ON c.ticket=r.outgoing AND c.lane=r.lane AND c.grant=r.grant
-   WHERE r.lane=?`).get(lane);
+  return boardCard(target,now,db.prepare(boardSelect+' WHERE r.lane=?').get(lane));
+ }
+ // A single SQLite statement gives the workbench a coherent read even while
+ // another connection refreshes individual lanes. Each card has its own grant.
+ function viewBoard(targets,now){
+  if(!Array.isArray(targets)||targets.length>32||!nat(now))return {status:'invalid_batch'};
+  const input=Array.from({length:targets.length},(_,i)=>read(own(targets,i),
+   ['lane','owner','work','epoch','region','scope','grant','channel','room']));
+  const lanes=[...new Set(input.map(t=>t.lane).filter(id))];
+  const rows=lanes.length?db.prepare(boardSelect+' WHERE r.lane IN ('+lanes.map(()=>'?').join(',')+')').all(...lanes):[];
+  const byLane=new Map(rows.map(r=>[r.lane,r]));
+  return {status:'snapshot',cards:input.map(t=>boardCard(t,now,byLane.get(t.lane)))};
+ }
+ function boardCard(target,now,row){
+  if(!nat(now))return {status:'not_authorized'};
   if(!delivery(row,target))return {status:'not_authorized'};
   const receipt=row.outgoing_state==='awaiting_receipt'?'awaiting_receipt':
     row.outgoing_state==='prepared'?'prepared':null;
@@ -226,5 +240,5 @@ export function openStatusFence(db){
    return receipt;
   });
  }
- return Object.freeze({register,revoke,reserveRead,settleRead,observe,view,claim,take,settle});
+ return Object.freeze({register,revoke,reserveRead,settleRead,observe,view,viewBoard,claim,take,settle});
 }
