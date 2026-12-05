@@ -1,0 +1,21 @@
+{
+  "product": "CrewAI AMP",
+  "surface": "enterprise-managed-deployment",
+  "checkedOn": "2026-12-05",
+  "officialSources": [
+    "https://docs-platform.crewai.com/platform/en/guides/kickoff-crew",
+    "https://docs-platform.crewai.com/platform/en/features/flow-hitl-management",
+    "https://docs-platform.crewai.com/platform/en/features/a2a",
+    "https://github.com/crewAIInc/crewAI/blob/main/docs/v1.15.5/enterprise-api.base.yaml"
+  ],
+  "roadmap": "read-only-lab",
+  "operation": { "method": "GET", "path": "/status/{kickoff_id}", "a2aTaskIdInterchangeable": false },
+  "labGate": "bound-original-attempt-and-grant",
+  "manualReview": "native-review-separate-from-artifact-verification",
+  "liveVerification": false,
+  "callbackConfigured": false,
+  "automaticRedispatch": false,
+  "crossRegionVerified": false,
+  "syntheticTestCommand": "node --test tests/crewai-amp-readback.test.mjs",
+  "syntheticTests": 8
+}
