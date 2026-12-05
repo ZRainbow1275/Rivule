@@ -1,0 +1,15 @@
+{
+  "catalog_key_candidate": "microsoft-copilot-studio",
+  "distinct_from": ["consumer-microsoft-copilot", "m365-copilot-chat-history"],
+  "evidence_checked": "2026-12-05",
+  "phase": "official-channel-documented; synthetic-readback-only",
+  "route": "publish owned Copilot Studio agent to custom/mobile channel; Direct Line conversation activity GET",
+  "reads": ["conversation-activity", "opaque-watermark", "activity-id"],
+  "not_enabled": ["dispatch", "external-execution-verification", "artifact-transfer", "channel-notification", "token-grant"],
+  "gates": ["owner decision", "eligible customer tenant with channel enabled", "consented dedicated conversation", "tenant geography", "conversation token lifecycle", "live replyToId availability"],
+  "sources": [
+    "https://learn.microsoft.com/en-us/microsoft-copilot-studio/publication-connect-bot-to-custom-application",
+    "https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-direct-line-3-0-receive-activities?view=azure-bot-service-4.0",
+    "https://learn.microsoft.com/en-us/bot-framework/rest-api/bot-framework-rest-direct-line-3-0-end-conversation"
+  ]
+}
