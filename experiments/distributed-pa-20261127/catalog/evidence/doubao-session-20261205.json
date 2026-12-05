@@ -1,0 +1,31 @@
+{
+  "checkedDate": "2026-12-05",
+  "route": "doubao-openapi-store-session-cn",
+  "direction": "Rivule reads an approved Doubao store-app session",
+  "sampleEndpoint": {
+    "method": "GET",
+    "path": "/open-apis/agent/v1/sessions/{session_id}",
+    "auth": "user_access_token",
+    "documentedObservation": "session-only"
+  },
+  "exactTurnContractVerified": false,
+  "automaticDispatch": false,
+  "notifyPolicy": "none",
+  "fixtureOnly": true,
+  "sources": [
+    "https://open.doubao.com/document/store-app-development/development-configuration/call-doubao-openapi",
+    "https://open.doubao.com/document/store-app-development/development-configuration/authenticate-and-authorize/get-user_access_token",
+    "https://open.doubao.com/apps-plugin/docs/backend-development/multi-task"
+  ],
+  "verifiedBy": "functions JavaScript isolate, synthetic provider bodies, zero network traffic from adapter",
+  "passed": [
+    "creates only the documented scoped GET description",
+    "200 plus a failed app code or non-200 HTTP never upgrades",
+    "all 4 statuses describe the session only, never complete, fail, notify or retry the task",
+    "reject non-matching local grant tuple and unrelated native session result",
+    "older transition to idle, duplicate refresh and equal-time contradiction",
+    "unknown, malformed, wrongly scoped history does not become provider state",
+    "board drops provider names, IDs, timestamps and all values from pasted result",
+    "temporary failed read retains private cursor so a late response cannot roll it back"
+  ]
+}
