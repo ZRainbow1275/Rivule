@@ -1,0 +1,22 @@
+{
+  "checkedAt":"2026-12-05",
+  "trialState":"offline-only-owner-decision-pending",
+  "providers":{
+    "xiaodou-consumer":{
+      "product":"小豆",
+      "onboardingReported":"invite-only public beta launch on 2026-11-24",
+      "verifiedInterface":"consumer app; no published native task contract found for this product",
+      "notEquivalent":["doubao-openapi","doubao-app-plugin-remote-task","doubao-phone-assistant"],
+      "mode":"manual-candidate-only",
+      "sources":["https://apps.apple.com/cn/app/id6815582077","https://www.beijing.gov.cn/fuwu/lqfw/gggs/202611/t20261124_4957049.html","https://open.doubao.com/document/store-app-development/development-configuration/call-doubao-openapi","https://open.doubao.com/apps-plugin/docs/backend-development/multi-task"]
+    },
+    "lingguang-consumer":{
+      "product":"灵光 2.0",
+      "verifiedInterface":"official description: LingGuang can invoke tools such as MCP and CLI in open environments",
+      "direction":"LingGuang invokes a tool; no published Rivule-to-LingGuang create/inspect contract found",
+      "notEquivalent":["alipay-open-platform","ant-apass"],
+      "mode":"manual-candidate-only",
+      "sources":["https://www.antgroup.com/en/news-media/press-releases/1793066400000","https://www.antgroup.com/en/technology"]
+    }
+  }
+}

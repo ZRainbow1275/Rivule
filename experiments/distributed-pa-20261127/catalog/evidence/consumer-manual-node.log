@@ -1,0 +1,15 @@
+✔ only the two exact consumer surfaces, never their affiliated APIs, are admitted (1.595265ms)
+✔ xiaodou-consumer outbound data is only the approved text and template (9.59229ms)
+✔ xiaodou-consumer pasted completion is only a candidate (2.228332ms)
+✔ lingguang-consumer outbound data is only the approved text and template (0.788268ms)
+✔ lingguang-consumer pasted completion is only a candidate (1.4824ms)
+✔ identical public text cannot move a private receipt across provider, task, or attempt (2.418234ms)
+✔ reject missing approval, different digest and a fabricated native result (1.344468ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 180.005697
