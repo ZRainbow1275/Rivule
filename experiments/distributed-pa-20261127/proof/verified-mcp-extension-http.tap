@@ -1,0 +1,136 @@
+TAP version 13
+# Subtest: modern envelope matches body, routing headers and task extension
+ok 1 - modern envelope matches body, routing headers and task extension
+  ---
+  duration_ms: 4.961265
+  type: 'test'
+  ...
+# Subtest: old partial descriptor is not a modern HTTP request
+ok 2 - old partial descriptor is not a modern HTTP request
+  ---
+  duration_ms: 1.008465
+  type: 'test'
+  ...
+# Subtest: preserves original readback through completion or reference expiry
+ok 3 - preserves original readback through completion or reference expiry
+  ---
+  duration_ms: 1.622127
+  type: 'test'
+  ...
+# Subtest: fails closed on old dialect, rewritten handles, or task mutation
+ok 4 - fails closed on old dialect, rewritten handles, or task mutation
+  ---
+  duration_ms: 0.718172
+  type: 'test'
+  ...
+# Subtest: rebuilds whitelisted headers and metadata only
+ok 5 - rebuilds whitelisted headers and metadata only
+  ---
+  duration_ms: 0.787334
+  type: 'test'
+  ...
+# Subtest: extended GET only; same task after checkpoint; longer server delay survives restart
+ok 6 - extended GET only; same task after checkpoint; longer server delay survives restart
+  ---
+  duration_ms: 3.493228
+  type: 'test'
+  ...
+# Subtest: running after local TTL is still a historical observation, RPC failure is not a terminal state
+ok 7 - running after local TTL is still a historical observation, RPC failure is not a terminal state
+  ---
+  duration_ms: 1.228094
+  type: 'test'
+  ...
+# Subtest: a late receipt cannot settle a newer request
+ok 8 - a late receipt cannot settle a newer request
+  ---
+  duration_ms: 0.388276
+  type: 'test'
+  ...
+# Subtest: revocation hides row and rejects receipt; newer grant cannot load the old checkpoint
+ok 9 - revocation hides row and rejects receipt; newer grant cannot load the old checkpoint
+  ---
+  duration_ms: 0.382868
+  type: 'test'
+  ...
+# Subtest: completion with a tool error exposes no raw content and stops native polling
+ok 10 - completion with a tool error exposes no raw content and stops native polling
+  ---
+  duration_ms: 0.387078
+  type: 'test'
+  ...
+# Subtest: extension is explicit and an input request never becomes a tool call or response
+ok 11 - extension is explicit and an input request never becomes a tool call or response
+  ---
+  duration_ms: 0.491857
+  type: 'test'
+  ...
+# Subtest: clock rollback fails closed; a conflicting result does not shorten original cooldown
+ok 12 - clock rollback fails closed; a conflicting result does not shorten original cooldown
+  ---
+  duration_ms: 0.36487
+  type: 'test'
+  ...
+# Subtest: a failed poll keeps the last server interval; restart has a distinct RPC ID
+ok 13 - a failed poll keeps the last server interval; restart has a distinct RPC ID
+  ---
+  duration_ms: 0.381539
+  type: 'test'
+  ...
+# Subtest: mere MCP tools, crossed advertisements and unknown profiles do not establish task support
+ok 14 - mere MCP tools, crossed advertisements and unknown profiles do not establish task support
+  ---
+  duration_ms: 1.563264
+  type: 'test'
+  ...
+# Subtest: the local descriptor targets only tasks/get; extension binds headers to the exact task
+ok 15 - the local descriptor targets only tasks/get; extension binds headers to the exact task
+  ---
+  duration_ms: 1.423617
+  type: 'test'
+  ...
+# Subtest: per-grant route, RPC correlation and task are all checked
+ok 16 - per-grant route, RPC correlation and task are all checked
+  ---
+  duration_ms: 0.399575
+  type: 'test'
+  ...
+# Subtest: legacy completion carries no result; extension validates its distinct shape
+ok 17 - legacy completion carries no result; extension validates its distinct shape
+  ---
+  duration_ms: 0.562568
+  type: 'test'
+  ...
+# Subtest: input and result content never leak to board state; embedded tool error is not a deliverable
+ok 18 - input and result content never leak to board state; embedded tool error is not a deliverable
+  ---
+  duration_ms: 0.61526
+  type: 'test'
+  ...
+# Subtest: a successfully read working record, and not-found or access failure, never prove liveness or failure
+ok 19 - a successfully read working record, and not-found or access failure, never prove liveness or failure
+  ---
+  duration_ms: 0.486804
+  type: 'test'
+  ...
+# Subtest: drops late packets and conflicting terminal responses; identical terminal remains idempotent
+ok 20 - drops late packets and conflicting terminal responses; identical terminal remains idempotent
+  ---
+  duration_ms: 0.307712
+  type: 'test'
+  ...
+# Subtest: accepts an input round trip with new timestamps; rejects reused handles or contradictory equal-time packets
+ok 21 - accepts an input round trip with new timestamps; rejects reused handles or contradictory equal-time packets
+  ---
+  duration_ms: 0.247745
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 213.964448
