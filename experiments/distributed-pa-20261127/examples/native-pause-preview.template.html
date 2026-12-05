@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Rivule · 原方待办回放</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#151a15;color:#eef1e8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 93% 0,#293e2b 0,transparent 49%)}
+main{width:min(960px,94vw);margin:auto;padding:2.5rem 0}h1{font-size:clamp(2rem,5.4vw,3.45rem);line-height:1.06;margin:.6rem 0}
+.letter{letter-spacing:.14em;color:#b9d4a3;font-size:.82rem}h2{font-size:1.13rem;margin:.2rem 0}.muted,dt{color:#b7c5b7}
+.deck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1rem 0}
+article,details{border:1px solid #556658;border-radius:.9rem;background:#1d271e;padding:1rem}
+article[data-stale=true]{border-style:dashed}.state{margin:.2rem 0 .7rem;color:#e2e9d9;font-weight:650}
+label{display:block;font-weight:650}select{margin:.4rem 0;background:#202e23;color:#f1f4e8;border:1px solid #718583;border-radius:.55rem;font:inherit;min-height:2.75rem;padding:.35rem .7rem;max-width:100%}
+dl{margin:0;display:grid;gap:.3rem}dt{font-size:.86rem}dd{margin:0 0 .24rem}
+summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#e9efd9;font:inherit}
+:focus-visible{outline:2px solid #cbf095;outline-offset:4px}@media(max-width:690px){.deck{grid-template-columns:1fr}main{padding:1.2rem 0}}
+</style>
+<main><p class="letter">RIVULE · 协作实验</p><h1>原方待办</h1>
+<p class="muted">原方处理输入和授权，Rivule 核对产物。</p>
+<label for="phase">回放节点</label><select id="phase"></select>
+<section id="cards" class="deck" aria-label="原方任务卡" aria-live="polite"></section>
+<details><summary>查看可转发摘要</summary><pre id="channel"></pre></details></main>
+<script type="application/json" id="payload">%%PAUSE_REPLAY%%</script>
+<script>
+const data=JSON.parse(document.getElementById('payload').textContent);
+const opts=document.getElementById('phase');
+const node=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n};
+for(const [i,s] of data.entries()){const opt=node('option',s.label);opt.value=String(i);opts.append(opt)}
+function render(){
+ const {cards,summary}=data[Number(opts.value)];const list=[];
+ for(const c of cards){
+  const a=document.createElement('article');a.dataset.stale=c.stale;
+  a.append(node('p',c.source),node('h2',c.work));
+  const state=node('p',(c.stale?'上次：':'')+c.execution);state.className='state';a.append(state);
+  const fields=document.createElement('dl');for(const [label,v] of [['本轮回读',c.connection],['投递',c.delivery],['下一步',c.instruction]])fields.append(node('dt',label),node('dd',v));
+  a.append(fields);list.push(a);
+ }
+ document.getElementById('cards').replaceChildren(...list);
+ document.getElementById('channel').textContent=summary;
+}
+opts.addEventListener('change',render);render();
+</script></html>
