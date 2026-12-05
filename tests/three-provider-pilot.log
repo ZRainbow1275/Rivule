@@ -1,0 +1,12 @@
+✔ relay stored / absent original roots / stopped main are not completed candidates (4.027245ms)
+✔ same observed original can be waiting; human approval stays at provider (0.635557ms)
+✔ missing read or wrong lineage only leaves last observation, never re-issues (0.657689ms)
+✔ native termination routes onward to evidence, not automatic acceptance (0.646506ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 192.163455
