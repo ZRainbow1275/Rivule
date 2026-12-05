@@ -1,0 +1,17 @@
+TAP version 13
+1..15
+ok 1 - running has no liveness claim
+ok 2 - another installation ignored
+ok 3 - another workspace ignored
+ok 4 - another application ignored
+ok 5 - body must name same native run
+ok 6 - missing original record stays unresolved
+ok 7 - late response ignored after missing record
+ok 8 - auth outage not execution failure
+ok 9 - unexpected status stays unverified
+ok 10 - terminal only from matching newer run
+ok 11 - no payload or artifact/approval state stored
+ok 12 - terminal not reopened by a newer 404
+ok 13 - failure preserved as provider status
+ok 14 - cancelled recognized from provider result
+ok 15 - already-bound row cannot change identity
