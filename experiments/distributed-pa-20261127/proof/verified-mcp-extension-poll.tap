@@ -1,0 +1,24 @@
+✔ extended GET only; same task after checkpoint; longer server delay survives restart (4.132083ms)
+✔ running after local TTL is still a historical observation, RPC failure is not a terminal state (1.537435ms)
+✔ a late receipt cannot settle a newer request (0.521073ms)
+✔ revocation hides row and rejects receipt; newer grant cannot load the old checkpoint (0.49189ms)
+✔ completion with a tool error exposes no raw content and stops native polling (0.410152ms)
+✔ extension is explicit and an input request never becomes a tool call or response (0.4827ms)
+✔ clock rollback fails closed; a conflicting result does not shorten original cooldown (0.70138ms)
+✔ a failed poll keeps the last server interval; restart has a distinct RPC ID (0.573457ms)
+✔ mere MCP tools, crossed advertisements and unknown profiles do not establish task support (1.215507ms)
+✔ the local descriptor targets only tasks/get; extension binds headers to the exact task (1.025668ms)
+✔ per-grant route, RPC correlation and task are all checked (0.61084ms)
+✔ legacy completion carries no result; extension validates its distinct shape (0.793825ms)
+✔ input and result content never leak to board state; embedded tool error is not a deliverable (0.779112ms)
+✔ a successfully read working record, and not-found or access failure, never prove liveness or failure (0.841549ms)
+✔ drops late packets and conflicting terminal responses; identical terminal remains idempotent (0.307653ms)
+✔ accepts an input round trip with new timestamps; rejects reused handles or contradictory equal-time packets (0.456201ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.260754
