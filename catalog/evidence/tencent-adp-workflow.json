@@ -1,0 +1,15 @@
+{
+  "catalog_key_candidate": "tencent-cloud-adp",
+  "distinct_from": ["tencent-yuanbao", "tencent-workbuddy"],
+  "evidence_checked": "2026-12-05",
+  "phase": "official-workflow-API-documented; synthetic-readback-only",
+  "region": "china-first; actual supported regions to verify before enrollment",
+  "contract": {"action": "DescribeWorkflowRun", "version": "2026-05-20", "scope": "one accepted original root run"},
+  "not_enabled": ["create", "continue", "cancel", "credential-grant", "artifact-transfer", "delivery"],
+  "sources": [
+    "https://cloud.tencent.com/document/api/1759/139330",
+    "https://cloud.tencent.com/document/product/1759/139333",
+    "https://cloud.tencent.com/document/api/1759/132545",
+    "https://cloud.tencent.com/document/api/1759/139328"
+  ]
+}
