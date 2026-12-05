@@ -1,0 +1,14 @@
+{
+  "catalog_key_candidate": "alibaba-bailian-compatible-agents",
+  "distinct_from": ["consumer-quark-agent", "lingma", "native-managed-agents"],
+  "phase": "official-root-turn-API-documented; synthetic-readback-only",
+  "evidence_checked": "2026-12-05",
+  "region_verified_from_docs": "cn-beijing",
+  "reads": ["one-pinned-root-turn"],
+  "not_enabled": ["dispatch", "continuation", "approval", "content-fetch", "artifact-transfer", "channel-delivery"],
+  "sources": [
+    "https://help.aliyun.com/en/model-studio/openai-compatible-agents-api-overview",
+    "https://help.aliyun.com/en/model-studio/openai-compatible-agents-api-turn-get",
+    "https://help.aliyun.com/en/model-studio/openai-compatible-agents-api-event-stream"
+  ]
+}
