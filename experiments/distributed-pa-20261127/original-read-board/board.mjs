@@ -1,0 +1,37 @@
+const $=(s,p=document)=>p.querySelector(s);
+const data=JSON.parse($('#trace').textContent);
+const tabs=$('#tabs'), log=$('#log'), cards=$('#cards'), summary=$('#summary'), caption=$('#caption');
+const read={reading:['查原单中','info'],idle:['暂无查询','neutral'],'read-expired':['上次查询已过期','warn'],
+ 'rate-limited':['限流暂停','warn'],quarantined:['冲突隔离','warn']};
+let scene=0, frame=0;
+function el(tag,text,cl){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(cl)e.className=cl;return e;}
+function onStep(k){frame=k;render();$('#step'+k).focus();}
+function onTab(k){scene=k;frame=0;render();$('#tab'+k).focus();}
+data.forEach(({title},k)=>{const b=el('button',title,'tab');b.id='tab'+k;b.setAttribute('aria-controls','desk');b.setAttribute('role','tab');b.addEventListener('click',()=>onTab(k));tabs.append(b)});
+tabs.addEventListener('keydown',e=>{const k=e.key==='ArrowRight'?(scene+1)%data.length:e.key==='ArrowLeft'?(scene+data.length-1)%data.length:e.key==='Home'?0:e.key==='End'?data.length-1:null;if(k===null)return;e.preventDefault();onTab(k)});
+function card(title,value,tone){const box=el('div',null,'card '+tone);box.append(el('dt',title),el('dd',value));return box}
+function render(){
+ const {title,desc,steps}=data[scene], x=steps[frame];
+ [...tabs.children].forEach((b,k)=>{b.setAttribute('aria-selected',String(k===scene));b.tabIndex=k===scene?0:-1});
+ $('#desk').setAttribute('aria-labelledby','tab'+scene);
+ $('#case-title').textContent=title;$('#case-desc').textContent=desc;
+ $('#count').textContent=String(frame+1).padStart(2,'0')+' / '+String(steps.length).padStart(2,'0');
+ $('#prev').disabled=frame===0;$('#next').disabled=frame===steps.length-1;
+ log.replaceChildren(...steps.map((s,i)=>{
+  const li=el('li',null,i<frame?'prior':'');
+  const b=el('button',null,'event');b.id='step'+i;b.append(el('span',String(i+1).padStart(2,'0'),'ordinal'),el('span',s.label,'event-label'));
+  if(i===frame)b.setAttribute('aria-current','step');b.addEventListener('click',()=>onStep(i));li.append(b);return li
+ }));
+ summary.textContent=x.label;caption.textContent=x.hint;
+ const [val,tone]=read[x.readback]??['待核对','warn'];
+ const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
+ cards.replaceChildren(
+  card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
+  card('当前查询',val,tone),
+  card('产物',x.conflict?'隔离中':good?'内容已匹配':'待核对',x.conflict?'warn':good?'good':'neutral'),
+  card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
+ );
+}
+$('#prev').addEventListener('click',()=>{if(frame>0){frame--;render();if($('#prev').disabled)$('#next').focus()}});
+$('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;render();if($('#next').disabled)$('#prev').focus()}});
+render();

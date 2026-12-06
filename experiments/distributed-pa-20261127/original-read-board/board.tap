@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: standalone includes verified script hash, exact embedded trace and no outbound resources
+ok 1 - standalone includes verified script hash, exact embedded trace and no outbound resources
+  ---
+  duration_ms: 1.989197
+  type: 'test'
+  ...
+# Subtest: all trace labels and visible artifact axis are exactly reproduced
+ok 2 - all trace labels and visible artifact axis are exactly reproduced
+  ---
+  duration_ms: 4.139097
+  type: 'test'
+  ...
+# Subtest: lease expiry and late reply remain distinct in restart timeline
+ok 3 - lease expiry and late reply remain distinct in restart timeline
+  ---
+  duration_ms: 1.894845
+  type: 'test'
+  ...
+# Subtest: backoff does not rewrite the last execution state
+ok 4 - backoff does not rewrite the last execution state
+  ---
+  duration_ms: 1.206368
+  type: 'test'
+  ...
+# Subtest: owner recheck does not reinstate previous review
+ok 5 - owner recheck does not reinstate previous review
+  ---
+  duration_ms: 1.696236
+  type: 'test'
+  ...
+# Subtest: keyboard tablist, step boundaries and focus are preserved
+ok 6 - keyboard tablist, step boundaries and focus are preserved
+  ---
+  duration_ms: 2.095998
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 106.377374

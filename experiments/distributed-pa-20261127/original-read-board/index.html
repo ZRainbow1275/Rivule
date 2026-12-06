@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-OUjRaJltnRl2+WCGf/cxtWgOVog2Huq41UL0QLxG+CU='; base-uri 'none'; form-action 'none'">
+<title>Rivule · 原单工作台</title>
+<style>
+:root{color-scheme:dark;--bg:#111918;--panel:#192321;--panel2:#1e2a28;--line:#354440;--text:#e1eae3;--muted:#a4b9b0;--aqua:#86e2c7;--amber:#f3c77b;--ink:#171b14}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 83% 0%,#25352e 0,transparent 54%),var(--bg);color:var(--text);font:400 16px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:1130px;padding:clamp(18px,4.5vw,55px);margin:auto}h1,h2,h3,p,dl,dd,ol{margin:0}h1{font-size:clamp(32px,5vw,54px);line-height:1.15;font-weight:680;letter-spacing:-.04em}h2{font-size:23px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--muted);margin-bottom:clamp(15px,3vw,26px)}.mark{font:700 24px/1 serif;color:var(--aqua)}.badge{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;margin-left:auto;color:var(--aqua)}header p{margin-top:9px;color:var(--muted)}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:28px 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:.55em .78em}button:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+.tab{font-size:14px;text-align:center;min-width:0}.tab[aria-selected=true]{background:var(--aqua);color:var(--ink);border-color:var(--aqua);font-weight:650}
+#desk{border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,30px);background:var(--panel);box-shadow:0 22px 70px #0b121199}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.top p{margin-top:3px;color:var(--muted);font-size:14px}.counter,.ordinal{font:600 13px/1.5 ui-monospace,monospace;color:var(--aqua);white-space:nowrap}
+.grid{margin-top:23px;display:grid;grid-template-columns:minmax(190px,.82fr) minmax(0,1.6fr);gap:24px}
+#log{list-style:none;padding:0;display:grid;gap:6px;align-content:start}#log button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border-color:transparent;color:var(--muted);background:transparent;font-size:14px}
+#log button:hover,#log button[aria-current]{background:var(--panel2);border-color:var(--line);color:var(--text)}#log button[aria-current]{border-left:3px solid var(--aqua)}.prior .ordinal{color:var(--muted)}
+.live{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;min-width:0}
+#summary{font-size:20px}#caption{font-size:14px;color:var(--muted);margin:6px 0 17px;min-height:42px}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.card dt{font-size:12px;color:var(--muted)}.card dd{margin:2px 0 0;font-weight:650;font-size:15px}.info dd{color:var(--aqua)}.good dd{color:#a5ecac}.warn dd{color:var(--amber)}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
+@media(max-width:690px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.live{grid-row:1}#log{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{margin-top:19px}button.tab{padding:.36em}.top p{font-size:13px}}
+@media(max-width:370px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#log{grid-template-columns:1fr}}
+</style></head>
+<body><main><header><div class="brand"><span class="mark" aria-hidden="true">≈</span><span>Rivule</span><span class="badge">离线演练</span></div><h1>原单工作台</h1><p>看清执行停在哪，产物由谁验收。</p></header>
+<nav id="tabs" role="tablist" aria-label="演练情境"></nav>
+<section id="desk" role="tabpanel" tabindex="0">
+ <div class="top"><div><h2 id="case-title"></h2><p id="case-desc"></p></div><span id="count" class="counter" aria-label="当前演练步骤"></span></div>
+ <div class="grid"><ol id="log" aria-label="演练时间线"></ol>
+  <div class="live"><div aria-live="polite"><h3 id="summary"></h3><p id="caption"></p><dl id="cards"></dl></div>
+  <div class="channel">外部渠道 · 未发送　　真实试点 · 待决定</div>
+  <div class="controls"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
+  </div></div>
+</section><noscript>请开启 JavaScript 查看本地演练。</noscript></main>
+<script id="trace" type="application/json">[
+  {
+    "id": "concurrency",
+    "title": "两页同时查询",
+    "desc": "两个标签页盯同一张单，只有一次查询拿到许可。",
+    "steps": [
+      {
+        "label": "甲页开始查询",
+        "hint": "本次获准读取原单。",
+        "signal": null,
+        "previous": null,
+        "readback": "reading",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "乙页也点了查询",
+        "hint": "乙页只看到甲页正在查。",
+        "signal": "read-in-flight",
+        "previous": null,
+        "readback": "reading",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "执行结果读回",
+        "hint": "原产物吻合，等待独立验收。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "独立验收",
+        "hint": "验收方只核查原产物。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "fixture-reviewed",
+        "conflict": null,
+        "delivery": "not-sent"
+      }
+    ]
+  },
+  {
+    "id": "restart",
+    "title": "断线后重开",
+    "desc": "先看旧记录，再确认当前查询；迟到的数据不会盖住新结果。",
+    "steps": [
+      {
+        "label": "首次查询",
+        "hint": "等待原端回包。",
+        "signal": null,
+        "previous": null,
+        "readback": "reading",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "重开看板",
+        "hint": "旧查询已过期，尚无结果。",
+        "signal": null,
+        "previous": null,
+        "readback": "read-expired",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "查原单",
+        "hint": "重新读取这张原单。",
+        "signal": null,
+        "previous": null,
+        "readback": "reading",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "旧回包此时到达",
+        "hint": "看板仍在等新查询，不展示旧回包。",
+        "signal": "stale-read",
+        "previous": null,
+        "readback": "reading",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "新回包到达",
+        "hint": "找到原产物，留给验收者。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      }
+    ]
+  },
+  {
+    "id": "rate",
+    "title": "上游限流",
+    "desc": "保留原端上次完成记录，单独呈现当前读回失败。",
+    "steps": [
+      {
+        "label": "完成记录已找到",
+        "hint": "原产物已匹配。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "暂缓读回",
+        "hint": "上游限流，看板保留上次执行记录。",
+        "signal": "root-read-unconfirmed",
+        "previous": "completed",
+        "readback": "rate-limited",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "关闭再打开",
+        "hint": "等待退避截止，原单未重派。",
+        "signal": "scope-rate-limit",
+        "previous": "completed",
+        "readback": "rate-limited",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "限流结束后复读",
+        "hint": "重新读到同一原产物。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      }
+    ]
+  },
+  {
+    "id": "dispute",
+    "title": "原单证据冲突",
+    "desc": "同一原单的执行终态前后矛盾时，之前的验收不能自行回来。",
+    "steps": [
+      {
+        "label": "原产物曾经通过验收",
+        "hint": "此时尚无冲突。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "fixture-reviewed",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "原端改报失败",
+        "hint": "保留历史完成记录，撤下旧验收，等待复核。",
+        "signal": "original-terminal-conflict",
+        "previous": "completed",
+        "readback": "quarantined",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": 1,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "普通查询暂停",
+        "hint": "只有当前隔离代的模拟负责人可以发起复核。",
+        "signal": "evidence-quarantined",
+        "previous": "completed",
+        "readback": "quarantined",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": 1,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "复核找回同一份产物",
+        "hint": "匹配的产物可供负责人判断，旧验收仍未恢复。",
+        "signal": "quarantined-original-rematched",
+        "previous": "completed",
+        "readback": "quarantined",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": 1,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "负责人确认只重读原单",
+        "hint": "还需要新查询和新验收。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "unverified",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "原单重读后",
+        "hint": "产物匹配，验收仍待处理。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent"
+      },
+      {
+        "label": "独立验收重新完成",
+        "hint": "原执行与验收分别确认，未发送到外部渠道。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "fixture-reviewed",
+        "conflict": null,
+        "delivery": "not-sent"
+      }
+    ]
+  }
+]
+</script><script>const $=(s,p=document)=>p.querySelector(s);
+const data=JSON.parse($('#trace').textContent);
+const tabs=$('#tabs'), log=$('#log'), cards=$('#cards'), summary=$('#summary'), caption=$('#caption');
+const read={reading:['查原单中','info'],idle:['暂无查询','neutral'],'read-expired':['上次查询已过期','warn'],
+ 'rate-limited':['限流暂停','warn'],quarantined:['冲突隔离','warn']};
+let scene=0, frame=0;
+function el(tag,text,cl){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(cl)e.className=cl;return e;}
+function onStep(k){frame=k;render();$('#step'+k).focus();}
+function onTab(k){scene=k;frame=0;render();$('#tab'+k).focus();}
+data.forEach(({title},k)=>{const b=el('button',title,'tab');b.id='tab'+k;b.setAttribute('aria-controls','desk');b.setAttribute('role','tab');b.addEventListener('click',()=>onTab(k));tabs.append(b)});
+tabs.addEventListener('keydown',e=>{const k=e.key==='ArrowRight'?(scene+1)%data.length:e.key==='ArrowLeft'?(scene+data.length-1)%data.length:e.key==='Home'?0:e.key==='End'?data.length-1:null;if(k===null)return;e.preventDefault();onTab(k)});
+function card(title,value,tone){const box=el('div',null,'card '+tone);box.append(el('dt',title),el('dd',value));return box}
+function render(){
+ const {title,desc,steps}=data[scene], x=steps[frame];
+ [...tabs.children].forEach((b,k)=>{b.setAttribute('aria-selected',String(k===scene));b.tabIndex=k===scene?0:-1});
+ $('#desk').setAttribute('aria-labelledby','tab'+scene);
+ $('#case-title').textContent=title;$('#case-desc').textContent=desc;
+ $('#count').textContent=String(frame+1).padStart(2,'0')+' / '+String(steps.length).padStart(2,'0');
+ $('#prev').disabled=frame===0;$('#next').disabled=frame===steps.length-1;
+ log.replaceChildren(...steps.map((s,i)=>{
+  const li=el('li',null,i<frame?'prior':'');
+  const b=el('button',null,'event');b.id='step'+i;b.append(el('span',String(i+1).padStart(2,'0'),'ordinal'),el('span',s.label,'event-label'));
+  if(i===frame)b.setAttribute('aria-current','step');b.addEventListener('click',()=>onStep(i));li.append(b);return li
+ }));
+ summary.textContent=x.label;caption.textContent=x.hint;
+ const [val,tone]=read[x.readback]??['待核对','warn'];
+ const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
+ cards.replaceChildren(
+  card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
+  card('当前查询',val,tone),
+  card('产物',x.conflict?'隔离中':good?'内容已匹配':'待核对',x.conflict?'warn':good?'good':'neutral'),
+  card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
+ );
+}
+$('#prev').addEventListener('click',()=>{if(frame>0){frame--;render();if($('#prev').disabled)$('#next').focus()}});
+$('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;render();if($('#next').disabled)$('#prev').focus()}});
+render();
+</script>
+</body></html>

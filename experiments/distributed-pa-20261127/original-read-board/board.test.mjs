@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
+const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const traces=JSON.parse(file('traces.json'));
+const html=file('index.html');
+const ids=['trace','tabs','log','cards','summary','caption','case-title','case-desc','desk','count','prev','next'];
+class Element {
+ constructor(tag){this.tag=tag;this.attrs={};this.events={};this.children=[];this.textContent='';}
+ setAttribute(k,v){this.attrs[k]=v}
+ addEventListener(k,v){this.events[k]=v}
+ append(...xs){this.children.push(...xs)}
+ replaceChildren(...xs){this.children=xs}
+ focus(){this.focused=true}
+}
+function app(){
+ const nodes=new Map(ids.map(k=>[k,new Element(k)]));
+ const get=k=>nodes.get(k)??find(nodes.get('tabs'),k)??find(nodes.get('log'),k);
+ const find=(e,k)=>e.id===k?e:e.children.map(child=>find(child,k)).find(Boolean);
+ get('trace').textContent=JSON.stringify(traces);
+ const document={querySelector:s=>get(s.slice(1)),createElement:t=>new Element(t)};
+ vm.runInNewContext(file('board.mjs'),{document});
+ return {get,click:k=>get(k).events.click(), read:k=>get(k).textContent,card:i=>get('cards').children[i].children[1].textContent,
+ press:k=>get('tabs').events.keydown({key:k,preventDefault(){}})};
+}
+test('standalone includes verified script hash, exact embedded trace and no outbound resources',()=>{
+ const [,json,js]=html.match(/<script id="trace" type="application\/json">([\s\S]*?)<\/script><script>([\s\S]*?)<\/script>/);
+ assert.deepEqual(JSON.parse(json),traces);
+ assert.equal(js,file('board.mjs'));
+ assert.ok(html.includes('sha256-'+createHash('sha256').update(js).digest('base64')));
+ assert.ok(html.includes("default-src 'none'"));assert.doesNotMatch(html,/<(?:script|img|iframe|link)[^>]*\b(?:src|href)=|\bfetch\(|\bXMLHttpRequest/);
+});
+test('all trace labels and visible artifact axis are exactly reproduced',()=>{
+ const a=app();
+ for(let i=0;i<traces.length;i++){
+  const scene=traces[i];a.click('tab'+i);assert.equal(a.get('tab'+i).attrs['aria-selected'],'true');
+  for(let j=0;j<scene.steps.length;j++){
+   const s=scene.steps[j];a.click('step'+j);
+   assert.equal(a.read('summary'),s.label);assert.equal(a.read('caption'),s.hint);
+   assert.equal(a.get('step'+j).attrs['aria-current'],'step');
+   assert.equal(a.card(2),s.conflict?'隔离中':s.artifact==='verified-synthetic'?'内容已匹配':'待核对');
+   assert.equal(s.delivery,'not-sent');
+  }
+ }
+});
+test('lease expiry and late reply remain distinct in restart timeline',()=>{
+ const a=app();a.click('tab1');a.click('step1');assert.equal(a.card(1),'上次查询已过期');
+ a.click('step3');assert.equal(a.card(1),'查原单中');assert.equal(a.card(2),'待核对');
+ a.click('step4');assert.equal(a.card(2),'内容已匹配');assert.equal(a.card(3),'待验收');
+});
+test('backoff does not rewrite the last execution state',()=>{
+ const a=app();a.click('tab2');a.click('step2');
+ assert.equal(a.card(0),'执行已结束');assert.equal(a.card(1),'限流暂停');assert.equal(a.card(2),'待核对');
+});
+test('owner recheck does not reinstate previous review',()=>{
+ const a=app();a.click('tab3');assert.equal(a.card(3),'演练已通过');
+ a.click('step3');assert.equal(a.card(2),'隔离中');assert.equal(a.card(3),'待验收');
+ a.click('step5');assert.equal(a.card(2),'内容已匹配');assert.equal(a.card(3),'待验收');
+ a.click('step6');assert.equal(a.card(3),'演练已通过');
+});
+test('keyboard tablist, step boundaries and focus are preserved',()=>{
+ const a=app();assert.equal(a.get('prev').disabled,true);a.press('End');
+ assert.equal(a.get('tab3').focused,true);a.press('ArrowRight');assert.equal(a.get('tab0').attrs['aria-selected'],'true');
+ a.click('next');a.click('next');a.click('next');
+ assert.equal(a.get('next').disabled,true);assert.equal(a.get('prev').focused,true);
+ a.click('prev');assert.equal(a.read('count'),'03 / 04');
+});

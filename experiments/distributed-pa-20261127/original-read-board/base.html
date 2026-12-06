@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{HASH}}'; base-uri 'none'; form-action 'none'">
+<title>Rivule · 原单工作台</title>
+<style>
+:root{color-scheme:dark;--bg:#111918;--panel:#192321;--panel2:#1e2a28;--line:#354440;--text:#e1eae3;--muted:#a4b9b0;--aqua:#86e2c7;--amber:#f3c77b;--ink:#171b14}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 83% 0%,#25352e 0,transparent 54%),var(--bg);color:var(--text);font:400 16px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:1130px;padding:clamp(18px,4.5vw,55px);margin:auto}h1,h2,h3,p,dl,dd,ol{margin:0}h1{font-size:clamp(32px,5vw,54px);line-height:1.15;font-weight:680;letter-spacing:-.04em}h2{font-size:23px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--muted);margin-bottom:clamp(15px,3vw,26px)}.mark{font:700 24px/1 serif;color:var(--aqua)}.badge{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;margin-left:auto;color:var(--aqua)}header p{margin-top:9px;color:var(--muted)}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:28px 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:.55em .78em}button:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+.tab{font-size:14px;text-align:center;min-width:0}.tab[aria-selected=true]{background:var(--aqua);color:var(--ink);border-color:var(--aqua);font-weight:650}
+#desk{border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,30px);background:var(--panel);box-shadow:0 22px 70px #0b121199}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.top p{margin-top:3px;color:var(--muted);font-size:14px}.counter,.ordinal{font:600 13px/1.5 ui-monospace,monospace;color:var(--aqua);white-space:nowrap}
+.grid{margin-top:23px;display:grid;grid-template-columns:minmax(190px,.82fr) minmax(0,1.6fr);gap:24px}
+#log{list-style:none;padding:0;display:grid;gap:6px;align-content:start}#log button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border-color:transparent;color:var(--muted);background:transparent;font-size:14px}
+#log button:hover,#log button[aria-current]{background:var(--panel2);border-color:var(--line);color:var(--text)}#log button[aria-current]{border-left:3px solid var(--aqua)}.prior .ordinal{color:var(--muted)}
+.live{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;min-width:0}
+#summary{font-size:20px}#caption{font-size:14px;color:var(--muted);margin:6px 0 17px;min-height:42px}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.card dt{font-size:12px;color:var(--muted)}.card dd{margin:2px 0 0;font-weight:650;font-size:15px}.info dd{color:var(--aqua)}.good dd{color:#a5ecac}.warn dd{color:var(--amber)}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
+@media(max-width:690px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.live{grid-row:1}#log{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{margin-top:19px}button.tab{padding:.36em}.top p{font-size:13px}}
+@media(max-width:370px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#log{grid-template-columns:1fr}}
+</style></head>
+<body><main><header><div class="brand"><span class="mark" aria-hidden="true">≈</span><span>Rivule</span><span class="badge">离线演练</span></div><h1>原单工作台</h1><p>看清执行停在哪，产物由谁验收。</p></header>
+<nav id="tabs" role="tablist" aria-label="演练情境"></nav>
+<section id="desk" role="tabpanel" tabindex="0">
+ <div class="top"><div><h2 id="case-title"></h2><p id="case-desc"></p></div><span id="count" class="counter" aria-label="当前演练步骤"></span></div>
+ <div class="grid"><ol id="log" aria-label="演练时间线"></ol>
+  <div class="live"><div aria-live="polite"><h3 id="summary"></h3><p id="caption"></p><dl id="cards"></dl></div>
+  <div class="channel">外部渠道 · 未发送　　真实试点 · 待决定</div>
+  <div class="controls"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
+  </div></div>
+</section><noscript>请开启 JavaScript 查看本地演练。</noscript></main>
+<script id="trace" type="application/json">{{TRACE}}</script><script>{{SCRIPT}}</script>
+</body></html>
