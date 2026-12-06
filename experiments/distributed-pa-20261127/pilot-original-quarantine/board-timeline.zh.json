@@ -1,0 +1,185 @@
+[
+  {
+    "event": "原端待输入",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "original-waiting",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "inspect-original",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "关闭再开：等待原单读回",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "checking",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "原单暂不可读，保留上次记录",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "root-read-unconfirmed",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "主任务已结束，尚无产物",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "item-page-budget",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "独立规则核对通过",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "独立验收模拟通过，渠道未发",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "fixture-reviewed",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "原单提供互相冲突的终态 · 锁定本轮验收",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "original-terminal-conflict",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": {
+      "reason": "original-terminal-conflict",
+      "generation": 1,
+      "ownerReview": false,
+      "observation": null
+    },
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "关闭再开 · 冲突锁仍在",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "original-terminal-conflict",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": {
+      "reason": "original-terminal-conflict",
+      "generation": 1,
+      "ownerReview": false,
+      "observation": null
+    },
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "同一件原单结果重新匹配 · 等待判断",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "quarantined-original-rematched",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": {
+      "reason": "original-terminal-conflict",
+      "generation": 1,
+      "ownerReview": true,
+      "observation": 7
+    },
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "台架负责人确认 · 重新回读",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "recheck-after-owner",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "确认后重读通过 · 等待新的独立验收",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "pending",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "新一轮验收模拟通过 · 渠道无发送",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "fixture-reviewed",
+    "quarantine": null,
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  }
+]
