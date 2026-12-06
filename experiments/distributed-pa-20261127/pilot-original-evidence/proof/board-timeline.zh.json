@@ -1,0 +1,80 @@
+[
+  {
+    "event": "原端待输入",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "original-waiting",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "providerAction": "inspect-original",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "关闭再开：等待原单读回",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "checking",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "原单暂不可读，保留上次记录",
+    "mode": "fixture",
+    "lastOriginalStage": "waiting",
+    "observation": "root-read-unconfirmed",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "主任务已结束，尚无产物",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "item-page-budget",
+    "artifact": "unverified",
+    "receipt": null,
+    "manualReview": "pending",
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "独立规则核对通过",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "pending",
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  },
+  {
+    "event": "独立验收模拟通过，渠道未发",
+    "mode": "fixture",
+    "lastOriginalStage": "completed",
+    "observation": "artifact-matched",
+    "artifact": "verified-synthetic",
+    "receipt": {
+      "digest": "15e9a69faaf9f2ae55513aabe2b1c0520222a3b4325ccbd183fc7f1622aea72d",
+      "item": "8fc37f76195791ae005e2419a7128a3deea2db6ef6cb7c320fafb043a23e1fd3"
+    },
+    "manualReview": "fixture-reviewed",
+    "providerAction": "none",
+    "externalDelivery": "not-sent",
+    "realTrial": "awaiting-owner"
+  }
+]

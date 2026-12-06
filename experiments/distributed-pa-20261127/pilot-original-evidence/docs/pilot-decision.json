@@ -1,0 +1,14 @@
+{
+  "scope": "one-existing-original",
+  "status": "awaiting-owner",
+  "defaultRecommendation": "bailian-compatible",
+  "baseline": "V388",
+  "choices": [
+    {"id":"bailian-compatible","goal":"recover-existing-root","evidence":"root-and-persisted-final-item","region":"cn-beijing","done":"synthetic-validated"},
+    {"id":"dsh-squad","goal":"cross-device-delegation","evidence":"relay-persisted-peer-received-peer-executed-artifact","region":"owner-selected","done":"separate-offline-comparison"},
+    {"id":"claude-managed","goal":"overseas-subworkflow-quiescence","evidence":"all-runs-ended-then-natural-end-turn","region":"owner-selected","done":"separate-offline-comparison"}
+  ],
+  "ownerChoices": ["one-route","narrow-test-scope","maximum-budget","may-create-if-no-existing-original"],
+  "acceptance": {"originalRecoveries":1,"unexpectedDuplicateExecutions":0,"independentReviews":1,"unexpectedExternalDeliveries":0},
+  "defaultActions": {"externalLookup":false,"submit":false,"resume":false,"providerApprove":false,"notify":false}
+}

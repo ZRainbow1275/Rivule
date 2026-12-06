@@ -1,0 +1,42 @@
+✔ one bound fixture slot may have one executor; separate local verifier (10.686032ms)
+✔ completion, independent evidence, review and external delivery stay separate (3.773461ms)
+✔ one currently issued read across two connections, old reply cannot overwrite (2.407967ms)
+✔ cold reopen preserves the historical pin and hides pending/failing confirmations (2.761813ms)
+✔ waiting never creates a verified artifact (1.175935ms)
+✔ in_progress never creates a verified artifact (0.99122ms)
+✔ failed never creates a verified artifact (1.364685ms)
+✔ cancelled never creates a verified artifact (1.392961ms)
+✔ wrong-scope (1.78378ms)
+✔ wrong-subagent (1.583706ms)
+✔ changed-completion-clock (1.779688ms)
+✔ missing-completion-clock (1.379646ms)
+✔ wrong-cursor (1.399864ms)
+✔ missing-page (1.434068ms)
+✔ extra-page (1.235548ms)
+✔ reversed-page (1.037306ms)
+✔ bad-envelope (1.338601ms)
+✔ missing-page-object (1.213374ms)
+✔ second-page-http-error (1.027342ms)
+✔ item-from-child (1.236425ms)
+✔ duplicate-item (1.116369ms)
+✔ two-final-items (1.006771ms)
+✔ none-final-items (1.211866ms)
+✔ unfinished-final (1.117861ms)
+✔ wrong-answer (1.69936ms)
+✔ previous-proof (1.15173ms)
+✔ extra-text (1.732673ms)
+✔ paging-budget (1.119937ms)
+✔ confirmation-not-200 (3.941039ms)
+✔ changed-terminal (1.764936ms)
+✔ later different root terminal or replaced matching answer ID quarantines success (1.64913ms)
+✔ disk and card contain no prompt, final text, actor IDs or approval data (1.83795ms)
+✔ challenge or original may not be attached to a second slot in the same ledger (3.898288ms)
+✔ waiting points only to the original; a missing fresh read removes the action (2.276601ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 272.070363
