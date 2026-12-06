@@ -1,0 +1,61 @@
+{
+  "fixtureOnly": true,
+  "states": [
+    {
+      "step": "记下原接收回执",
+      "view": {
+        "state": "accepted",
+        "probe": "not-checked",
+        "label": "原单已接收",
+        "hasOutput": false,
+        "artifact": "unverified",
+        "manualReview": "pending",
+        "delivery": "not-requested",
+        "autoResubmit": false,
+        "autoResume": false
+      }
+    },
+    {
+      "step": "原单开始执行",
+      "view": {
+        "state": "running",
+        "probe": "source-reported",
+        "label": "原端记录执行中",
+        "hasOutput": false,
+        "artifact": "unverified",
+        "manualReview": "pending",
+        "delivery": "not-requested",
+        "autoResubmit": false,
+        "autoResume": false
+      }
+    },
+    {
+      "step": "断线",
+      "view": {
+        "state": "running",
+        "probe": "unconfirmed",
+        "label": "原端记录执行中",
+        "hasOutput": false,
+        "artifact": "unverified",
+        "manualReview": "pending",
+        "delivery": "not-requested",
+        "autoResubmit": false,
+        "autoResume": false
+      }
+    },
+    {
+      "step": "从同一原单读回结束",
+      "view": {
+        "state": "finished",
+        "probe": "source-reported",
+        "label": "原单执行结束，待验收",
+        "hasOutput": true,
+        "artifact": "unverified",
+        "manualReview": "pending",
+        "delivery": "not-requested",
+        "autoResubmit": false,
+        "autoResume": false
+      }
+    }
+  ]
+}

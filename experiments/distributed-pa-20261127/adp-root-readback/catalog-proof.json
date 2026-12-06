@@ -1,0 +1,46 @@
+{
+  "inputSHA256": "2f88143a79ccd81dae13b152241a92d7e62cc365b67a9ee0f534e47cfc4d2425",
+  "rows": 188,
+  "changed": [
+    "cn-tencent-adp"
+  ],
+  "row": {
+    "id": "cn-tencent-adp",
+    "name": "腾讯云智能体开发平台 ADP",
+    "type": "platform",
+    "market": "cn",
+    "reviewed": "2026-12-06",
+    "routes": [
+      {
+        "mode": "push",
+        "stage": "documented",
+        "effect": "research-public-text",
+        "liveTested": false
+      },
+      {
+        "mode": "read",
+        "stage": "mock-tested",
+        "effect": "read-status",
+        "liveTested": false
+      }
+    ],
+    "official": [
+      "https://cloud.tencent.com/document/product/1759/129202",
+      "https://cloud.tencent.com/document/product/1759/133868",
+      "https://cloud.tencent.com/document/api/1759/139330",
+      "https://cloud.tencent.com/document/api/1759/139333",
+      "https://cloud.tencent.com/document/api/1759/132545",
+      "https://cloud.tencent.com/document/api/1759/139328"
+    ],
+    "limits": [
+      "POST https://wss.lke.cloud.tencent.com/adp/v2/chat，HTTP SSE；另有 WebSocket。",
+      "应用已发布；AppKey；绑定外部 UserId 及用户权限；管理凭据另行隔离。",
+      "企业应用；不同于元宝个人对话、WorkBuddy、已停的元器。",
+      "CN-product-or-China-origin",
+      "托管应用开放接口",
+      "仅原 WorkflowRunId 的开发域查询已做合成测试；绑定原 AppId、工作流、账户与地域；禁止拿成功子流当作主单。",
+      "ADP 2026-05-20 管理 API 与原 SSE 推送为不同凭据；创建/恢复/停止均不属于只读通道。",
+      "原端成功后独立验收文件，历史消息和当前回复均不作为结束凭证。"
+    ]
+  }
+}
