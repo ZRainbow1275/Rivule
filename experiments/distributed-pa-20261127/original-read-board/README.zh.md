@@ -8,6 +8,6 @@
 | 上游限流 | 暂缓读回，同时保留上次执行记录 |
 | 原单证据冲突 | 冲突先撤下旧验收；确认后先重读，最后才独立验收 |
 
-来源：实验分支 417ae52871d44451843d45b9d49991cee174006e 的 original-read-composed，照该实验的 README 生成含 composed.mjs 的台架目录。先运行 `node generate.mjs /path/to/fixture/composed.mjs` 重建 20 帧轨迹，再运行 `node build.mjs` 输出单文件。使用 Node 24。`node --test board.test.mjs` 验证单页脚本哈希、离线资源限制、四条时间线中的文案和状态、键盘与步进边界。此处对界面使用 DOM 替身做交互测试；浏览器预览连接未成功。
+来源：实验分支 417ae52871d44451843d45b9d49991cee174006e 的 original-read-composed，照该实验的 README 生成含 composed.mjs 的台架目录。先运行 `node generate.mjs /path/to/fixture/composed.mjs` 重建 20 帧轨迹，再运行 `node build.mjs` 输出单文件。使用 Node 24。`node --test board.test.mjs` 验证单页脚本哈希、离线资源限制、四条时间线中的文案和状态、键盘与步进边界。DOM 替身对所有 20 帧做断言，另用真实 Chrome 验证了 6 个关键节点、状态卡片、键盘切换和步进。详见 browser-qa.zh.md。
 
 本演练未接入线上 V388、真实账号或第三方服务。演练能核对工作台呈现，真实 PA 的选择仍由用户决定。
