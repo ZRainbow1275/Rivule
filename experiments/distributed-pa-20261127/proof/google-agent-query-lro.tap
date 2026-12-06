@@ -1,0 +1,19 @@
+TAP version 13
+1..17
+ok 1 - canonical provider operation
+ok 2 - untrusted path rejected
+ok 3 - decoder handles omitted protobuf false
+ok 4 - operation name echoed by provider
+ok 5 - old grants cannot supply replies
+ok 6 - unrelated engine cannot supply reply
+ok 7 - foreign storage locator not trusted
+ok 8 - success separates pointer from verified file
+ok 9 - deployment LRO does not pass as execution
+ok 10 - contradictory pending data rejected
+ok 11 - contradictory terminal data rejected
+ok 12 - cancellation only from terminal provider code
+ok 13 - non-cancellation errors fail invocation
+ok 14 - 404 preserves known open record without resubmitting
+ok 15 - late poll ignored after 404
+ok 16 - terminal cannot be overwritten by stale running
+ok 17 - authorization outage is not execution failure
