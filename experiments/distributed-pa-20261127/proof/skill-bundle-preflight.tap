@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: canonical digest independent of input order
+ok 1 - canonical digest independent of input order
+  ---
+  duration_ms: 1.63365
+  type: 'test'
+  ...
+# Subtest: unchanged SKILL.md but changed script gets a new digest
+ok 2 - unchanged SKILL.md but changed script gets a new digest
+  ---
+  duration_ms: 0.673665
+  type: 'test'
+  ...
+# Subtest: reference edit changes digest
+ok 3 - reference edit changes digest
+  ---
+  duration_ms: 0.342521
+  type: 'test'
+  ...
+# Subtest: asset insertion changes digest
+ok 4 - asset insertion changes digest
+  ---
+  duration_ms: 0.311939
+  type: 'test'
+  ...
+# Subtest: new version with same bytes revokes inherited review
+ok 5 - new version with same bytes revokes inherited review
+  ---
+  duration_ms: 0.246648
+  type: 'test'
+  ...
+# Subtest: metadata-only entry cannot run when review or grant missing
+ok 6 - metadata-only entry cannot run when review or grant missing
+  ---
+  duration_ms: 0.556422
+  type: 'test'
+  ...
+# Subtest: must pin exact bundled bytes at host
+ok 7 - must pin exact bundled bytes at host
+  ---
+  duration_ms: 0.344281
+  type: 'test'
+  ...
+# Subtest: reject unsupported entries
+ok 8 - reject unsupported entries
+  ---
+  duration_ms: 0.687902
+  type: 'test'
+  ...
+# Subtest: reject missing entry, case collisions and file-directory swap
+ok 9 - reject missing entry, case collisions and file-directory swap
+  ---
+  duration_ms: 0.671521
+  type: 'test'
+  ...
+# Subtest: explicit fixture binding allows host verification only
+ok 10 - explicit fixture binding allows host verification only
+  ---
+  duration_ms: 1.405563
+  type: 'test'
+  ...
+# Subtest: copied bundle and grant do not carry to another install
+ok 11 - copied bundle and grant do not carry to another install
+  ---
+  duration_ms: 0.271178
+  type: 'test'
+  ...
+# Subtest: same bytes in other workspace or original executor rejected
+ok 12 - same bytes in other workspace or original executor rejected
+  ---
+  duration_ms: 0.257044
+  type: 'test'
+  ...
+# Subtest: retired installation and production role remain closed
+ok 13 - retired installation and production role remain closed
+  ---
+  duration_ms: 0.16865
+  type: 'test'
+  ...
+# Subtest: approved tool schema change requires review
+ok 14 - approved tool schema change requires review
+  ---
+  duration_ms: 3.829646
+  type: 'test'
+  ...
+# Subtest: operation change requires new approval
+ok 15 - operation change requires new approval
+  ---
+  duration_ms: 0.264969
+  type: 'test'
+  ...
+# Subtest: revocation and exact expiry block as late binding
+ok 16 - revocation and exact expiry block as late binding
+  ---
+  duration_ms: 0.142721
+  type: 'test'
+  ...
+# Subtest: old epoch grant not usable under newer authority
+ok 17 - old epoch grant not usable under newer authority
+  ---
+  duration_ms: 0.101953
+  type: 'test'
+  ...
+# Subtest: snapshot excludes file bodies and freezes rows
+ok 18 - snapshot excludes file bodies and freezes rows
+  ---
+  duration_ms: 0.596936
+  type: 'test'
+  ...
+# Subtest: portable package rejects ambiguous directory aliases and device names
+ok 19 - portable package rejects ambiguous directory aliases and device names
+  ---
+  duration_ms: 0.407581
+  type: 'test'
+  ...
+# Subtest: untrusted package claims cannot inject authority
+ok 20 - untrusted package claims cannot inject authority
+  ---
+  duration_ms: 0.175225
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 183.862284
