@@ -1,3 +1,4 @@
+import {enrichClaudeManagedRows} from './apply-claude-managed-evidence.mjs';
 import fs from 'node:fs';import {validateCatalog,gateRoute} from './capability-gates.mjs';
 const base=JSON.parse(fs.readFileSync(new URL('./market-foundation.json',import.meta.url)));
 const ids=new Map([['meta-muse','muse-personal'],['glean','glean-durable'],['lindy','lindy-personal'],['cn-doubao-xiaodou','doubao-xiaodou'],['cn-ant-lingguang','lingguang'],['cn-baidu-dumate','baidu-dumate-managed'],['cn-qwenwork','qwenwork'],['cn-workbuddy-client','workbuddy'],['cn-workbuddy-managed','workbuddy-managed'],['cn-yuanbao','yuanbao'],['cn-coze-published','coze-cn'],['cn-feishu-aily','feishu-aily'],['cn-qwenpaw','qwenpaw'],['cn-youdao-lobster','lobster-ai'],['cn-baidu-agentbuilder-sunset','wenxin-agentbuilder']]);
@@ -26,7 +27,7 @@ for(const spec of process.argv.slice(2)){
   }else rows.set(id,converted);
  }
 }
-const matrix=[...rows.values()].sort((a,b)=>a.market.localeCompare(b.market)||a.name.localeCompare(b.name,'zh-CN'));
+const matrix=enrichClaudeManagedRows([...rows.values()]).sort((a,b)=>a.market.localeCompare(b.market)||a.name.localeCompare(b.name,'zh-CN'));
 const view=validateCatalog(matrix);
 const status={};
 for(const x of view.values())for(const r of x.routes){

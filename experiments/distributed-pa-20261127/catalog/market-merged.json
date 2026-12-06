@@ -2494,25 +2494,39 @@
     "name": "Claude Managed Agents",
     "type": "platform",
     "market": "global",
-    "reviewed": "2026-11-27",
+    "reviewed": "2026-12-06",
     "routes": [
       {
         "mode": "push",
         "stage": "documented",
         "effect": "research-public-text",
         "liveTested": false
+      },
+      {
+        "mode": "read",
+        "stage": "mock-tested",
+        "effect": "read-status",
+        "liveTested": false
       }
     ],
     "official": [
       "https://platform.claude.com/docs/en/managed-agents/overview",
       "https://platform.claude.com/docs/en/managed-agents/sessions",
-      "https://platform.claude.com/docs/en/managed-agents/webhooks"
+      "https://platform.claude.com/docs/en/managed-agents/webhooks",
+      "https://platform.claude.com/docs/en/api/beta/sessions/events/list",
+      "https://platform.claude.com/docs/en/api/typescript/beta/sessions/retrieve",
+      "https://platform.claude.com/docs/en/managed-agents/workflow-runs",
+      "https://platform.claude.com/docs/en/managed-agents/session-threads",
+      "https://platform.claude.com/docs/en/managed-agents/secure-deployment-monitoring"
     ],
     "limits": [
       "开发者创建托管会话，提交并订阅结构化事件/SSE，另有 webhook 提示状态变更。",
       "独立计费与项目凭据；不借用消费者 Duet/Cowork 的个人记忆或额度。",
       "按 Claude Platform 账号和部署提供商",
-      "API 派工"
+      "API 派工",
+      "同一专用会话绑定原输入事件 ID 和工作区，先分页回读工作流事件，再取一次同会话状态；合成通过，尚无真实账户测试。",
+      "所有工作流须有终态，且之后有非中断引发的主会话 end_turn；completed 不替代子线程和产物验收。",
+      "海外开发者托管 Beta，独立计费和数据地域审查，目前不适用 ZDR。不调用 Cowork 或 Duet 账户。"
     ]
   },
   {

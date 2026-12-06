@@ -1,0 +1,10 @@
+{
+  "entries": 188,
+  "changed": [
+    "claude-managed-agents"
+  ],
+  "read": "mock-tested",
+  "dispatch": "unchanged",
+  "unauthorized": "needs_bound_account",
+  "idempotent": true
+}

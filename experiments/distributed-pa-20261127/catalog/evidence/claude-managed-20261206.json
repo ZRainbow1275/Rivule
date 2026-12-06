@@ -1,0 +1,17 @@
+{
+  "id": "claude-managed-agents",
+  "reviewed": "2026-12-06",
+  "official": [
+    "https://platform.claude.com/docs/en/api/beta/sessions/events/list",
+    "https://platform.claude.com/docs/en/api/typescript/beta/sessions/retrieve",
+    "https://platform.claude.com/docs/en/managed-agents/workflow-runs",
+    "https://platform.claude.com/docs/en/managed-agents/session-threads",
+    "https://platform.claude.com/docs/en/managed-agents/secure-deployment-monitoring"
+  ],
+  "limits": [
+    "同一专用会话绑定原输入事件 ID 和工作区，先分页回读工作流事件，再取一次同会话状态；合成通过，尚无真实账户测试。",
+    "所有工作流须有终态，且之后有非中断引发的主会话 end_turn；completed 不替代子线程和产物验收。",
+    "海外开发者托管 Beta，独立计费和数据地域审查，目前不适用 ZDR。不调用 Cowork 或 Duet 账户。"
+  ],
+  "route": {"mode":"read","stage":"mock-tested","effect":"read-status","liveTested":false}
+}
