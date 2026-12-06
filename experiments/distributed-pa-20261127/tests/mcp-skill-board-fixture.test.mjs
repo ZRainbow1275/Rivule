@@ -1,23 +1,36 @@
 import A from 'node:assert/strict';import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {labSkillIdentity,labMcpDeclaration} from '../adapter/mcp-skill-fixture.mjs';
-import {makeMcpSkillBoardFixture,localSkillCard,localSkillProfile} from '../storage/mcp-skill-board-fixture.mjs';
+import {createHash} from 'node:crypto';
+import {packageSnapshot} from '../adapter/skill-bundle-preflight.mjs';
+import {makeMcpSkillBoardFixture,makeMcpSkillBundleBoardFixture,localSkillCard,localSkillProfile} from '../storage/mcp-skill-board-fixture.mjs';
 import {makeSqlJournal} from '../storage/sql-journal.mjs';
 const {scope,task,subject,worker,capability,inputDigest}=localSkillCard;
 const {schemaPin,...recipe}=labSkillIdentity;
 const req={request:'lab-main',recipe,inputs:{region:'cn'},declaration:labMcpDeclaration};
-function fixture(t,inp=inputDigest,both=false){
+function fixture(t,inp=inputDigest,both=false,strict=false){
  const dir=mkdtempSync(join(tmpdir(),'rivule-mcp-board-')),dbs=[];
  t.after(()=>{dbs.forEach(db=>db.close());rmSync(dir,{force:true,recursive:true})});
  let approval=null,epoch='policy-v1',abort=false,rights=['skill:fixture:propose','skill:fixture:run','skill:fixture:accept'];
+ const bundleScope=()=>({workspace:scope,slot:task,executor:worker,installation:'mock-skill-bundle',epoch});
+ const entry=readFileSync(new URL('../skills/lab-provider-summary/SKILL.md',import.meta.url));
+ function pack(v){
+  const bundle={name:recipe.name,version:'1',files:[{path:'SKILL.md',kind:'regular',bytes:entry},
+    {path:'references/count.txt',kind:'regular',bytes:Buffer.from(v)}]};
+  const bundleDigest=packageSnapshot(bundle).digest, common={...bundleScope(),active:true,bundleDigest};
+  return {bundle,installation:{...common,mode:'offline-fixture'},review:{...common,toolPin:schemaPin}};
+ }
+ let bundleRow=pack('original');
  const open=()=>{
   const db=new DatabaseSync(join(dir,'lab.sqlite'));dbs.push(db);db.exec('PRAGMA busy_timeout=5000');
   const sql={exec:(q,...a)=>q.startsWith('SELECT')?db.prepare(q).all(...a):(a.length?db.prepare(q).run(...a):db.exec(q),[])};
   const transactionSync=fn=>{db.exec('BEGIN IMMEDIATE');try{const out=fn();if(abort)throw Error('abort');db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}};
   const board=makeSqlJournal({sql,transactionSync});
-  const bridge=makeMcpSkillBoardFixture({enabled:true,sql,transactionSync,resolve:r=>r==='lab-main'?{
-   role:'coordinator',mode:'offline-fixture',active:true,board:scope,subject,job:task,policyEpoch:epoch,rights:new Set(rights)
+  const openBoard=strict?makeMcpSkillBundleBoardFixture:makeMcpSkillBoardFixture;
+  const bridge=openBoard({enabled:true,sql,transactionSync,resolveBundle:()=>bundleRow,resolve:r=>r==='lab-main'?{
+   role:'coordinator',mode:'offline-fixture',active:true,board:scope,subject,job:task,policyEpoch:epoch,rights:new Set(rights),
+   executor:worker,installation:bundleScope().installation
   }:null,resolveApproval:()=>approval,clock:()=>13,validatorKey:Buffer.alloc(32,1)});
   const view=()=>board.projectAll(scope),count=()=>db.prepare('SELECT COUNT(*) n FROM lab_mcp_skill_once_v1').get().n;
   const put=(type,fields,at=12,actor=subject,role='coordinator',key=task)=>board.append({
@@ -33,9 +46,11 @@ function fixture(t,inp=inputDigest,both=false){
   const {operation}=h.bridge.propose(candidate);A(operation);
   const approvalId='owner-fixture-one';
   approval={source:'mock-owner-registry',explicit:true,operation,scope:[scope,subject,epoch,task],id:approvalId,issuedAt:12,expiresAt:30};
+  if(strict)approval.bundleGrant={...bundleScope(),active:true,grantId:approvalId,toolPin:schemaPin,
+   bundleDigest:bundleRow.installation.bundleDigest,operationPin:createHash('sha256').update(operation).digest('hex'),issuedAt:12,expiresAt:30};
   return {...candidate,operation,approvalId};
  };
- return {open,h,approve,epoch:x=>{epoch=x},rights:x=>{rights=x},abort:x=>{abort=x}};
+ return {open,h,approve,replace:v=>{bundleRow=pack(v)},revoke:()=>{bundleRow.review.active=false},epoch:x=>{epoch=x},rights:x=>{rights=x},abort:x=>{abort=x}};
 }
 const run=(h,candidate,over={})=>h.bridge.run({candidate,expectedVersion:4,at:13,fence:1,...over});
 const card=(h,key=task)=>h.view().cards.find(c=>c.task===key);
@@ -249,4 +264,28 @@ test('MCP reserved acceptance replay keeps the original locked until dedicated r
  const serial=JSON.stringify(frames);
  A.doesNotMatch(serial,/[a-f0-9]{64}|inputDigest|schemaPin|fixture-main|"(?:bytes|receipt|approvalId|operation|reportVersion|fence)":/i);
  if(process.env.RIVULE_MCP_FENCE_REPLAY==='1')console.log('RIVULE_MCP_FENCE_REPLAY:'+serial);
+});
+
+test('strict bundle board: edited files require fresh approval; authenticated artifact survives a cold read',t=>{
+ const f=fixture(t,inputDigest,false,true),h=f.h,old=f.approve();
+ f.replace('edited');
+ const cold=f.open();
+ A.equal(run(cold,old).reason,'approval_required');A.equal(cold.count(),0);A.equal(cold.view().asOfVersion,4);
+ A.equal(card(cold,'merge').state,'blocked');
+ const out=run(cold,f.approve());A.equal(out.phase,'result_for_review');
+ A.equal(cold.count(),1);A.equal(card(cold).state,'reported');
+ const key={fence:1,reportVersion:7,expectedVersion:7,seenArtifact:out.artifact};
+ f.replace('changed-after-original-report');
+ const reopen=f.open();A.equal(reopen.bridge.readArtifact(req.request,key).artifact,out.artifact);
+ A.equal(reopen.bridge.acceptArtifact(req.request,key).phase,'accepted');
+ A.equal(card(reopen,'merge').state,'ready');A.equal(reopen.count(),1);
+});
+test('strict bundle board: revocation or interrupted commit does not report, accept, or write an outbox event',t=>{
+ const f=fixture(t,inputDigest,false,true),h=f.h,old=f.approve();
+ f.revoke();A.equal(run(h,old).reason,'bundle_review_required');A.equal(h.count(),0);
+ f.replace('retry-after-review');const fresh=f.approve();
+ f.abort(true);A.throws(()=>run(h,fresh),/abort/);f.abort(false);
+ const next=f.open();A.equal(next.count(),0);A.equal(card(next).state,'leased');
+ A.equal(card(next,'merge').state,'blocked');A.equal(next.board.outboxAfter(scope).length,4);
+ A.equal(next.db.prepare('SELECT COUNT(*) n FROM lab_mcp_artifact_v1').get().n,0);
 });

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {makeScopedValidator} from '../src/sdk/scoped-validator.mjs';
+import {packageSnapshot,preflightLocalSkill} from './skill-bundle-preflight.mjs';
 
 const tool='registry-count', server='rivule-fixture-registry', name='lab-provider-summary';
 const wire=Object.freeze({
@@ -54,7 +55,16 @@ function usable(declaration){
 const wait=reason=>Object.freeze({phase:'holding',reason});
 const grantFor=(p,job)=>p?.active===true&&p.mode==='offline-fixture'&&p.role==='coordinator'&&p.job===job&&
  [p.board,p.subject,p.policyEpoch,p.job].every(actionKey)&&p.rights instanceof Set&&p.rights.has('skill:fixture:propose');
-export function makeMcpSkillFixture({enabled=false,sql,transactionSync,resolve,resolveApproval,clock,validatorKey}={}){
+export function makeMcpSkillFixture(deps){
+ // Built-in count-only compatibility path. This path never receives or runs bundles.
+ return openFixture(deps,null);
+}
+export function makeMcpSkillBundleFixture(deps={}){
+ if(typeof deps.resolveBundle!=='function')throw TypeError('bundle registry required');
+ return openFixture(deps,deps.resolveBundle);
+}
+function openFixture({enabled=false,sql,transactionSync,resolve,resolveApproval,clock,validatorKey}={},resolveBundle){
+
  if(enabled!==true||typeof sql?.exec!=='function'||![transactionSync,resolve,resolveApproval,clock].every(x=>typeof x==='function'))
   throw TypeError('offline fixture disabled');
  const mark=makeScopedValidator(validatorKey);
@@ -67,7 +77,24 @@ export function makeMcpSkillFixture({enabled=false,sql,transactionSync,resolve,r
     recipe.recipePin!==recipePin||recipe.skillDigest!==skillDigest)return wait('recipe_review_required');
   if(!exact(inputs,'region')||!['cn','global'].includes(inputs.region))return wait('input_rejected');
   const scope=[p.board,p.subject,p.policyEpoch,p.job],region=inputs.region;
-  return {phase:'awaiting_approval',p,scope,region,operation:mark('mcp-skill-proposal',scope,[recipePin,reviewed,region])};
+  // Keep one invocation per original board/job/region, even if a replacement
+  // package receives its own fresh approval after a first successful run.
+  const invocation=mark('mcp-skill-proposal',scope,[recipePin,reviewed,region]);
+  if(!resolveBundle)return {phase:'awaiting_approval',p,scope,region,operation:invocation,invocation};
+  if(!actionKey(p.executor)||!actionKey(p.installation))return wait('bundle_binding_required');
+  const bundleScope={workspace:p.board,slot:p.job,executor:p.executor,installation:p.installation,epoch:p.policyEpoch};
+  const row=resolveBundle(Object.freeze({...bundleScope}));
+  let snap;
+  try{snap=packageSnapshot(row?.bundle);}catch{return wait('bundle_review_required');}
+  if(snap.name!==name||!snap.entries.some(([path,,sha])=>path==='SKILL.md'&&sha===skillDigest))
+   return wait('recipe_review_required');
+  const operation=mark('mcp-skill-bundle-proposal',scope,[invocation,p.executor,p.installation,snap.digest,reviewed]);
+  const req={...bundleScope,bundleDigest:snap.digest,toolPin:reviewed,operationPin:digest(operation)};
+  const context={request:req,installation:row?.installation,review:row?.review};
+  const probe=preflightLocalSkill(context);
+  if(probe.state==='blocked_installation')return wait('bundle_binding_required');
+  if(probe.state!=='needs_action_approval')return wait('bundle_review_required');
+  return {phase:'awaiting_approval',p,scope,region,operation,invocation,context};
  };
  return Object.freeze({
   inspect({request,job,declaration}){
@@ -90,14 +117,26 @@ export function makeMcpSkillFixture({enabled=false,sql,transactionSync,resolve,r
       JSON.stringify(approval.scope)!==JSON.stringify(q.scope)||approval.explicit!==true||
       ![now,approval.issuedAt,approval.expiresAt].every(saneTime)||now<approval.issuedAt||now>=approval.expiresAt||
       approval.expiresAt-approval.issuedAt>60_000)return wait('approval_required');
+    if(q.context){
+     // The host repeats package, install, review, and exact action checks inside
+     // the same transaction that spends the single-use registry receipt.
+     const current=prepare(args);
+     if(current.phase!=='awaiting_approval'||current.operation!==q.operation||!current.p.rights.has('skill:fixture:run'))
+      return wait('bundle_changed_before_commit');
+     const decision=preflightLocalSkill({...current.context,activeGrant:approval.bundleGrant,now});
+     if(decision.state!=='ready_for_host_check'||decision.grantId!==approval.id||
+       approval.bundleGrant.issuedAt!==approval.issuedAt||approval.bundleGrant.expiresAt!==approval.expiresAt)
+      return wait('bundle_action_approval_required');
+    }
     const approvalKey=mark('mcp-skill-approval',[q.p.board,q.p.subject,q.p.policyEpoch],approval.id);
     // The exact invocation remains spent after cold restart. Another approval ID cannot replay it.
-    if([...sql.exec('SELECT 1 FROM lab_mcp_skill_once_v1 WHERE approvalKey=? OR invocation=?',approvalKey,q.operation)].length)
+    if([...sql.exec('SELECT 1 FROM lab_mcp_skill_once_v1 WHERE approvalKey=? OR invocation=?',approvalKey,q.invocation)].length)
      return wait('already_applied');
     const result={count:counts[q.region]};
     const receipt=mark('mcp-skill-result',q.scope,[q.operation,result]);
-    sql.exec('INSERT INTO lab_mcp_skill_once_v1 (approvalKey,invocation,receipt) VALUES (?,?,?)',approvalKey,q.operation,receipt);
-    return {phase:'result_for_review',operation:q.operation,receipt,output:result};
+    sql.exec('INSERT INTO lab_mcp_skill_once_v1 (approvalKey,invocation,receipt) VALUES (?,?,?)',approvalKey,q.invocation,receipt);
+    return {phase:'result_for_review',operation:q.operation,receipt,output:result,
+     ...(q.context?{invocation:q.invocation}:{})};
    });
   }
  });

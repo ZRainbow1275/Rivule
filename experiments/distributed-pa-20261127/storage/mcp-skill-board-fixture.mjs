@@ -1,7 +1,7 @@
 // Dedicated offline bridge. No proof, permit, third-party description or
 // provider route is exposed by the visual replay. Never register for egress.
 import {createHash} from 'node:crypto';
-import {makeMcpSkillFixture} from '../adapter/mcp-skill-fixture.mjs';
+import {makeMcpSkillFixture,makeMcpSkillBundleFixture} from '../adapter/mcp-skill-fixture.mjs';
 import {makeSqlJournal} from './sql-journal.mjs';
 import {mcpSkillSlot} from './mcp-skill-authority.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -12,7 +12,13 @@ const auth=Object.freeze({scope,subject:worker,role:'worker'});
 export const localSkillProfile=Object.freeze({worker,provider:'local-synthetic',lane:'offline-mcp-skill',
  dataRegions:Object.freeze(['cn-mainland']),capabilities:Object.freeze([localSkillCard.capability]),ready:true,authorized:true});
 const hold=reason=>({phase:'holding',reason});
-export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,resolve,resolveApproval,clock,validatorKey}={}){
+export const makeMcpSkillBoardFixture=deps=>openBoardFixture(deps,false);
+export function makeMcpSkillBundleBoardFixture(deps={}){
+ if(typeof deps.resolveBundle!=='function')throw TypeError('bundle registry required');
+ return openBoardFixture(deps,true);
+}
+function openBoardFixture({enabled=false,sql,transactionSync,resolve,resolveApproval,clock,validatorKey,resolveBundle}={},strict){
+
  if(enabled!==true||![transactionSync,resolve,resolveApproval,clock].every(x=>typeof x==='function'))
   throw TypeError('offline board fixture disabled');
  let enlisted=false;
@@ -20,7 +26,8 @@ export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,reso
  const joined=fn=>enlisted?fn():transactionSync(fn);
  let fixtureCommit;
  const board=makeSqlJournal({sql,transactionSync:joined,enlistMcpSkillFixture:commit=>{fixtureCommit=commit;}});board.prepare();
- const lab=makeMcpSkillFixture({enabled:true,sql,transactionSync:joined,resolveApproval,clock,validatorKey,
+ const makeLab=strict?makeMcpSkillBundleFixture:makeMcpSkillFixture;
+ const lab=makeLab({enabled:true,sql,transactionSync:joined,resolveApproval,clock,validatorKey,resolveBundle,
   resolve(request){
    const p=resolve(request);
    return p?.board===scope&&p?.subject===subject&&p?.job===task?p:null;
@@ -63,8 +70,9 @@ export function makeMcpSkillBoardFixture({enabled=false,sql,transactionSync,reso
     if(owner?.active!==true||owner.role!=='coordinator'||owner.mode!=='offline-fixture'||owner.board!==scope||
       owner.subject!==subject||owner.job!==task||!owner.rights?.has('skill:fixture:run')||
       owner.policyEpoch!==initialEpoch||typeof initialEpoch!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(initialEpoch))throw Error('fixture binding changed');
+    if(strict&&propose(candidate).operation!==out.operation)throw Error('fixture bundle changed');
     sql.exec('INSERT INTO lab_mcp_artifact_v1 (board,task,fence,report_v,epoch,invocation,bytes) VALUES (?,?,?,?,?,?,?)',
-      scope,task,fence,version,owner.policyEpoch,out.operation,bytes);
+      scope,task,fence,version,owner.policyEpoch,out.invocation??out.operation,bytes);
     return {phase:out.phase,output:out.output,artifact,version};
    }finally{enlisted=false}
   });
