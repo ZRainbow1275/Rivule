@@ -19,7 +19,7 @@ function fixture(t,inp=inputDigest,both=false,strict=false){
   const bundle={name:recipe.name,version:'1',files:[{path:'SKILL.md',kind:'regular',bytes:entry},
     {path:'references/count.txt',kind:'regular',bytes:Buffer.from(v)}]};
   const bundleDigest=packageSnapshot(bundle).digest, common={...bundleScope(),active:true,bundleDigest};
-  return {bundle,installation:{...common,mode:'offline-fixture'},review:{...common,toolPin:schemaPin}};
+  return {bundle,lineage:{workspace:scope,slot:task,currentEpoch:epoch,currentSubject:subject,complete:true,prior:[]},installation:{...common,mode:'offline-fixture'},review:{...common,toolPin:schemaPin}};
  }
  let bundleRow=pack('original');
  const open=()=>{
@@ -288,4 +288,15 @@ test('strict bundle board: revocation or interrupted commit does not report, acc
  const next=f.open();A.equal(next.count(),0);A.equal(card(next).state,'leased');
  A.equal(card(next,'merge').state,'blocked');A.equal(next.board.outboxAfter(scope).length,4);
  A.equal(next.db.prepare('SELECT COUNT(*) n FROM lab_mcp_artifact_v1').get().n,0);
+});
+
+test('strict board abort rolls back the durable business claim as well as report and approval',t=>{
+ const f=fixture(t,inputDigest,false,true),h=f.h,approved=f.approve();
+ const count=()=>h.db.prepare('SELECT COUNT(*) n FROM lab_mcp_skill_business_v2').get().n;
+ f.abort(true);A.throws(()=>run(h,approved),/abort/);f.abort(false);
+ A.equal(count(),0);A.equal(card(h).state,'leased');
+ const out=run(f.open(),approved);A.equal(out.phase,'result_for_review');A.equal(count(),1);
+ const row=h.db.prepare('SELECT invocation FROM lab_mcp_skill_business_v2').get();
+ const provenance=h.db.prepare('SELECT invocation FROM lab_mcp_artifact_v1').get();
+ A.equal(row.invocation,provenance.invocation);
 });

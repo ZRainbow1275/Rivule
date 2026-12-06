@@ -1,0 +1,322 @@
+TAP version 13
+# Subtest: MCP offline board replay uses actual approval and canonical review while schema drift makes no write
+ok 1 - MCP offline board replay uses actual approval and canonical review while schema drift makes no write
+  ---
+  duration_ms: 50.534429
+  type: 'test'
+  ...
+# Subtest: revocation, revision conflict, wrong card input and aborted transaction leave approval spend and outbox unchanged
+ok 2 - revocation, revision conflict, wrong card input and aborted transaction leave approval spend and outbox unchanged
+  ---
+  duration_ms: 21.153092
+  type: 'test'
+  ...
+# Subtest: after cold open, replacement bytes and an unrelated invocation do not authorize merge
+ok 3 - after cold open, replacement bytes and an unrelated invocation do not authorize merge
+  ---
+  duration_ms: 11.849567
+  type: 'test'
+  ...
+# Subtest: acceptance is fenced by the latest board revision and only retries its original commit
+ok 4 - acceptance is fenced by the latest board revision and only retries its original commit
+  ---
+  duration_ms: 11.025505
+  type: 'test'
+  ...
+# Subtest: without artifact row, hash-only old report stays unverified after upgrade
+ok 5 - without artifact row, hash-only old report stays unverified after upgrade
+  ---
+  duration_ms: 6.766661
+  type: 'test'
+  ...
+# Subtest: post-run declaration changes cannot re-run or change the original result
+ok 6 - post-run declaration changes cannot re-run or change the original result
+  ---
+  duration_ms: 5.370258
+  type: 'test'
+  ...
+# Subtest: MCP post-run artifact board replay separates declaration changes, byte replacement and acceptance
+ok 7 - MCP post-run artifact board replay separates declaration changes, byte replacement and acceptance
+  ---
+  duration_ms: 21.10123
+  type: 'test'
+  ...
+# Subtest: failure to store exact bytes rolls back original spend, board events and outbox
+ok 8 - failure to store exact bytes rolls back original spend, board events and outbox
+  ---
+  duration_ms: 6.623086
+  type: 'test'
+  ...
+# Subtest: ordinary journal writes cannot advance reserved MCP execution states after cold open
+ok 9 - ordinary journal writes cannot advance reserved MCP execution states after cold open
+  ---
+  duration_ms: 5.96263
+  type: 'test'
+  ...
+# Subtest: MCP reserved acceptance replay keeps the original locked until dedicated review; peer remains independent
+ok 10 - MCP reserved acceptance replay keeps the original locked until dedicated review; peer remains independent
+  ---
+  duration_ms: 10.981672
+  type: 'test'
+  ...
+# Subtest: strict bundle board: edited files require fresh approval; authenticated artifact survives a cold read
+ok 11 - strict bundle board: edited files require fresh approval; authenticated artifact survives a cold read
+  ---
+  duration_ms: 8.362095
+  type: 'test'
+  ...
+# Subtest: strict bundle board: revocation or interrupted commit does not report, accept, or write an outbox event
+ok 12 - strict bundle board: revocation or interrupted commit does not report, accept, or write an outbox event
+  ---
+  duration_ms: 4.537837
+  type: 'test'
+  ...
+# Subtest: strict board abort rolls back the durable business claim as well as report and approval
+ok 13 - strict board abort rolls back the durable business claim as well as report and approval
+  ---
+  duration_ms: 6.563633
+  type: 'test'
+  ...
+# Subtest: strict mode requires an explicit host-side bundle resolver
+ok 14 - strict mode requires an explicit host-side bundle resolver
+  ---
+  duration_ms: 4.782324
+  type: 'test'
+  ...
+# Subtest: a valid reviewed pack resolves outside proposal and twice inside the spend transaction
+ok 15 - a valid reviewed pack resolves outside proposal and twice inside the spend transaction
+  ---
+  duration_ms: 15.421631
+  type: 'test'
+  ...
+# Subtest: asset edit causes a review hold without spending old approval; review alone does not approve the new action
+ok 16 - asset edit causes a review hold without spending old approval; review alone does not approve the new action
+  ---
+  duration_ms: 5.98843
+  type: 'test'
+  ...
+# Subtest: a different SKILL.md is not the fixed count recipe, even if its bundle was reviewed
+ok 17 - a different SKILL.md is not the fixed count recipe, even if its bundle was reviewed
+  ---
+  duration_ms: 1.504268
+  type: 'test'
+  ...
+# Subtest: missing install, late review revocation and new executor scope fail closed
+ok 18 - missing install, late review revocation and new executor scope fail closed
+  ---
+  duration_ms: 4.478863
+  type: 'test'
+  ...
+# Subtest: late authority replacement during approval resolution is rejected inside commit
+ok 19 - late authority replacement during approval resolution is rejected inside commit
+  ---
+  duration_ms: 4.391343
+  type: 'test'
+  ...
+# Subtest: base approval cannot stand in for bundle grant, mismatched grant ID, operation or lifetime
+ok 20 - base approval cannot stand in for bundle grant, mismatched grant ID, operation or lifetime
+  ---
+  duration_ms: 3.593903
+  type: 'test'
+  ...
+# Subtest: rollback does not spend; new package and new approved ID cannot repeat a cold-start original run
+ok 21 - rollback does not spend; new package and new approved ID cannot repeat a cold-start original run
+  ---
+  duration_ms: 6.152447
+  type: 'test'
+  ...
+# Subtest: upgrading the fixed fixture does not replay an existing consumed invocation
+ok 22 - upgrading the fixed fixture does not replay an existing consumed invocation
+  ---
+  duration_ms: 5.699311
+  type: 'test'
+  ...
+# Subtest: cold reopen after authority and installer change preserves the original side-effect key
+ok 23 - cold reopen after authority and installer change preserves the original side-effect key
+  ---
+  duration_ms: 3.418622
+  type: 'test'
+  ...
+# Subtest: pre-upgrade V1 receipts under previous subjects and epochs do not get reexecuted
+ok 24 - pre-upgrade V1 receipts under previous subjects and epochs do not get reexecuted
+  ---
+  duration_ms: 2.649872
+  type: 'test'
+  ...
+# Subtest: missing, mismatched, duplicate or incomplete original lineage cannot consume a grant
+ok 25 - missing, mismatched, duplicate or incomplete original lineage cannot consume a grant
+  ---
+  duration_ms: 1.518075
+  type: 'test'
+  ...
+# Subtest: changing formerly trusted lineage during approval read does not spend
+ok 26 - changing formerly trusted lineage during approval read does not spend
+  ---
+  duration_ms: 1.298109
+  type: 'test'
+  ...
+# Subtest: migration preserves workspace isolation; new workspace can use same slot and inputs
+ok 27 - migration preserves workspace isolation; new workspace can use same slot and inputs
+  ---
+  duration_ms: 1.924008
+  type: 'test'
+  ...
+# Subtest: off by default, no discovery on unbound accounts and no run from known schema alone
+ok 28 - off by default, no discovery on unbound accounts and no run from known schema alone
+  ---
+  duration_ms: 7.979009
+  type: 'test'
+  ...
+# Subtest: canonical schema order matches while changed input/output/identity holds with no spent approval
+ok 29 - canonical schema order matches while changed input/output/identity holds with no spent approval
+  ---
+  duration_ms: 7.517907
+  type: 'test'
+  ...
+# Subtest: recipe, arguments, authority, expiration and exact old board epoch fail closed
+ok 30 - recipe, arguments, authority, expiration and exact old board epoch fail closed
+  ---
+  duration_ms: 6.444802
+  type: 'test'
+  ...
+# Subtest: transaction abort, cold restart, independent connections, and reapproval cannot replay a run
+ok 31 - transaction abort, cold restart, independent connections, and reapproval cannot replay a run
+  ---
+  duration_ms: 5.39484
+  type: 'test'
+  ...
+# Subtest: an approval ID cannot cover a second job or input after trusted registry changes it
+ok 32 - an approval ID cannot cover a second job or input after trusted registry changes it
+  ---
+  duration_ms: 4.253074
+  type: 'test'
+  ...
+# Subtest: canonical digest independent of input order
+ok 33 - canonical digest independent of input order
+  ---
+  duration_ms: 2.885544
+  type: 'test'
+  ...
+# Subtest: unchanged SKILL.md but changed script gets a new digest
+ok 34 - unchanged SKILL.md but changed script gets a new digest
+  ---
+  duration_ms: 0.497444
+  type: 'test'
+  ...
+# Subtest: reference edit changes digest
+ok 35 - reference edit changes digest
+  ---
+  duration_ms: 0.473593
+  type: 'test'
+  ...
+# Subtest: asset insertion changes digest
+ok 36 - asset insertion changes digest
+  ---
+  duration_ms: 0.427927
+  type: 'test'
+  ...
+# Subtest: new version with same bytes revokes inherited review
+ok 37 - new version with same bytes revokes inherited review
+  ---
+  duration_ms: 0.909665
+  type: 'test'
+  ...
+# Subtest: metadata-only entry cannot run when review or grant missing
+ok 38 - metadata-only entry cannot run when review or grant missing
+  ---
+  duration_ms: 0.910292
+  type: 'test'
+  ...
+# Subtest: must pin exact bundled bytes at host
+ok 39 - must pin exact bundled bytes at host
+  ---
+  duration_ms: 0.391165
+  type: 'test'
+  ...
+# Subtest: reject unsupported entries
+ok 40 - reject unsupported entries
+  ---
+  duration_ms: 1.238726
+  type: 'test'
+  ...
+# Subtest: reject missing entry, case collisions and file-directory swap
+ok 41 - reject missing entry, case collisions and file-directory swap
+  ---
+  duration_ms: 0.750427
+  type: 'test'
+  ...
+# Subtest: explicit fixture binding allows host verification only
+ok 42 - explicit fixture binding allows host verification only
+  ---
+  duration_ms: 2.738514
+  type: 'test'
+  ...
+# Subtest: copied bundle and grant do not carry to another install
+ok 43 - copied bundle and grant do not carry to another install
+  ---
+  duration_ms: 0.532286
+  type: 'test'
+  ...
+# Subtest: same bytes in other workspace or original executor rejected
+ok 44 - same bytes in other workspace or original executor rejected
+  ---
+  duration_ms: 0.311362
+  type: 'test'
+  ...
+# Subtest: retired installation and production role remain closed
+ok 45 - retired installation and production role remain closed
+  ---
+  duration_ms: 0.773033
+  type: 'test'
+  ...
+# Subtest: approved tool schema change requires review
+ok 46 - approved tool schema change requires review
+  ---
+  duration_ms: 0.59723
+  type: 'test'
+  ...
+# Subtest: operation change requires new approval
+ok 47 - operation change requires new approval
+  ---
+  duration_ms: 0.319086
+  type: 'test'
+  ...
+# Subtest: revocation and exact expiry block as late binding
+ok 48 - revocation and exact expiry block as late binding
+  ---
+  duration_ms: 0.180809
+  type: 'test'
+  ...
+# Subtest: old epoch grant not usable under newer authority
+ok 49 - old epoch grant not usable under newer authority
+  ---
+  duration_ms: 0.139166
+  type: 'test'
+  ...
+# Subtest: snapshot excludes file bodies and freezes rows
+ok 50 - snapshot excludes file bodies and freezes rows
+  ---
+  duration_ms: 0.223135
+  type: 'test'
+  ...
+# Subtest: portable package rejects ambiguous directory aliases and device names
+ok 51 - portable package rejects ambiguous directory aliases and device names
+  ---
+  duration_ms: 0.351662
+  type: 'test'
+  ...
+# Subtest: untrusted package claims cannot inject authority
+ok 52 - untrusted package claims cannot inject authority
+  ---
+  duration_ms: 0.170851
+  type: 'test'
+  ...
+1..52
+# tests 52
+# suites 0
+# pass 52
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 349.555495

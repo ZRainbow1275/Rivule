@@ -18,7 +18,7 @@ const entry=readFileSync(new URL('../skills/lab-provider-summary/SKILL.md',impor
 function snapshot(s=scope,b='one'){
  const bundle={name:recipe.name,version:'1',files:[file('SKILL.md',entry),file('assets/banner.txt',b)]};
  const bundleDigest=packageSnapshot(bundle).digest;
- return {bundle,installation:{...s,bundleDigest,mode:'offline-fixture',active:true},review:{...s,bundleDigest,toolPin:schemaPin,active:true}};
+ return {bundle,lineage:{workspace:s.workspace,slot:s.slot,currentEpoch:s.epoch,currentSubject:'fixture-main',complete:true,prior:[]},installation:{...s,bundleDigest,mode:'offline-fixture',active:true},review:{...s,bundleDigest,toolPin:schemaPin,active:true}};
 }
 function harness(t){
  const dir=mkdtempSync(join(tmpdir(),'rivule-bundle-bind-')),path=join(dir,'lab.sqlite'),handles=[];
@@ -35,7 +35,7 @@ function harness(t){
       db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}finally{inTx=false;}},
     resolve:req=>req==='coordinator'?auth:null,resolveApproval:()=>{A(inTx);onApproval?.();return approval},clock:()=>now,
     resolveBundle:v=>{A(Object.isFrozen(v));A.equal(v.installation,auth.installation);onRead?.(inTx);return row;},validatorKey:Buffer.alloc(32,9)});
-   return {lab,state:()=>db.prepare('SELECT * FROM lab_mcp_skill_once_v1').all()};
+   return {lab,db,state:()=>db.prepare('SELECT * FROM lab_mcp_skill_once_v1').all(),business:()=>db.prepare('SELECT * FROM lab_mcp_skill_business_v2').all()};
   }
  };
 }
@@ -44,7 +44,7 @@ function approve(h,lab,proposal=args,id='owner-one',v=scope){
  const bundleGrant={...v,bundleDigest:h.row.installation.bundleDigest,toolPin:schemaPin,operationPin:hash(p.operation),grantId:id,
   issuedAt:10,expiresAt:20,active:true};
  const approval={id,source:'mock-owner-registry',explicit:true,operation:p.operation,
-   scope:[v.workspace,'fixture-main',v.epoch,v.slot],issuedAt:10,expiresAt:20,bundleGrant};
+   scope:[v.workspace,h.row.lineage.currentSubject,v.epoch,v.slot],issuedAt:10,expiresAt:20,bundleGrant};
  h.approval=approval;return {request:{...proposal,operation:p.operation,approvalId:id},approval};
 }
 test('strict mode requires an explicit host-side bundle resolver',()=>A.throws(()=>makeMcpSkillBundleFixture({}),/bundle registry required/));
@@ -100,4 +100,53 @@ test('rollback does not spend; new package and new approved ID cannot repeat a c
 test('upgrading the fixed fixture does not replay an existing consumed invocation',t=>{
  const h=harness(t),a=h.open(false);A.equal(a.lab.run(approve(h,a.lab).request).phase,'result_for_review');
  const b=h.open();A.equal(b.lab.run(approve(h,b.lab,args,'bound-owner').request).reason,'already_applied');A.equal(b.state().length,1);
+});
+
+test('cold reopen after authority and installer change preserves the original side-effect key',t=>{
+ const h=harness(t),a=h.open(),old=approve(h,a.lab);
+ A.equal(a.lab.run(old.request).phase,'result_for_review');A.equal(a.business().length,1);
+ const v={...scope,epoch:'v2',installation:'install-two',executor:'next-local'};
+ h.auth={...authority(v),subject:'replacement-main'};h.row=snapshot(v,'same-job-new-asset');
+ h.row.lineage.currentSubject='replacement-main';h.row.lineage.prior=[{subject:'fixture-main',epoch:'v1'}];
+ const b=h.open();A.equal(b.lab.run(old.request).reason,'approval_required');
+ const fresh=approve(h,b.lab,args,'owner-two',v);
+ A.equal(b.lab.run(fresh.request).reason,'already_applied');
+ A.deepEqual(b.business(),a.business());A.equal(b.state().length,1);
+ // Distinct fixed action: same original slot but a different explicitly approved region.
+ const other=approve(h,b.lab,{...args,inputs:{region:'global'}},'global-owner',v);
+ A.deepEqual(b.lab.run(other.request).output,{count:3});A.equal(b.business().length,2);
+});
+test('pre-upgrade V1 receipts under previous subjects and epochs do not get reexecuted',t=>{
+ const h=harness(t),a=h.open(false);A.equal(a.lab.run(approve(h,a.lab).request).phase,'result_for_review');
+ // Represent a database that predates V2: preserve the receipt and remove only
+ // the new table so reopening has to take the migration path.
+ a.db.exec('DROP TABLE lab_mcp_skill_business_v2');
+ const v={...scope,epoch:'v5',installation:'install-five'};
+ h.auth={...authority(v),subject:'replacement-main'};h.row=snapshot(v);
+ h.row.lineage.currentSubject='replacement-main';
+ h.row.lineage.prior=[{subject:'intermediate',epoch:'v3'},{subject:'fixture-main',epoch:'v1'}];
+ const b=h.open(),key=approve(h,b.lab,args,'owner-five',v);
+ A.equal(b.lab.run(key.request).reason,'already_applied');
+ A.equal(b.state().length,1);A.equal(b.business().length,0);
+});
+test('missing, mismatched, duplicate or incomplete original lineage cannot consume a grant',t=>{
+ const h=harness(t),{lab,state,business}=h.open(),ok=approve(h,lab);
+ const row=snapshot(),l=row.lineage;
+ for(const lineage of [undefined,{...l,complete:false},{...l,slot:'other'},{...l,currentSubject:'other'},
+    {...l,prior:[{subject:'fixture-main',epoch:'v1'}]},{...l,prior:[{subject:'1',epoch:'2'},{subject:'1',epoch:'2'}]}]){
+  h.row={...row,lineage};A.equal(lab.run({...ok.request,lineage:l}).reason,'original_lineage_unverified');
+ }
+ A.equal(state().length,0);A.equal(business().length,0);
+});
+test('changing formerly trusted lineage during approval read does not spend',t=>{
+ const h=harness(t),{lab,state,business}=h.open(),key=approve(h,lab);
+ h.approvalHook=()=>{h.row.lineage={...h.row.lineage,prior:[{subject:'old-main',epoch:'old-epoch'}]}};
+ A.equal(lab.run(key.request).reason,'bundle_changed_before_commit');A.equal(state().length,0);
+ A.equal(business().length,0);
+});
+test('migration preserves workspace isolation; new workspace can use same slot and inputs',t=>{
+ const h=harness(t),{lab,state,business}=h.open();A.equal(lab.run(approve(h,lab).request).phase,'result_for_review');
+ const v={...scope,workspace:'independent-board'};h.auth=authority(v);h.row=snapshot(v);
+ const key=approve(h,lab,args,'owner-one',v);A.equal(lab.run(key.request).phase,'result_for_review');
+ A.equal(state().length,2);A.equal(business().length,2);
 });
