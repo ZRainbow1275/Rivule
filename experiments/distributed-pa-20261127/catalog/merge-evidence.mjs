@@ -1,3 +1,4 @@
+import {addDocumentedRuntimeRoutes} from './apply-make-agentcore-evidence.mjs';
 import {enrichClaudeManagedRows} from './apply-claude-managed-evidence.mjs';
 import fs from 'node:fs';import {validateCatalog,gateRoute} from './capability-gates.mjs';
 const base=JSON.parse(fs.readFileSync(new URL('./market-foundation.json',import.meta.url)));
@@ -27,7 +28,7 @@ for(const spec of process.argv.slice(2)){
   }else rows.set(id,converted);
  }
 }
-const matrix=enrichClaudeManagedRows([...rows.values()]).sort((a,b)=>a.market.localeCompare(b.market)||a.name.localeCompare(b.name,'zh-CN'));
+const matrix=addDocumentedRuntimeRoutes(enrichClaudeManagedRows([...rows.values()]).sort((a,b)=>a.market.localeCompare(b.market)||a.name.localeCompare(b.name,'zh-CN')));
 const view=validateCatalog(matrix);
 const status={};
 for(const x of view.values())for(const r of x.routes){

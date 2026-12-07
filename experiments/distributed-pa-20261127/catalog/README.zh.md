@@ -38,3 +38,5 @@
 12 月 3 日补录两种不同方向的 A2A：小艺开放平台把用户请求送至开发者 Agent；Gemini 企业版让外部客户端调用已登记的特定代理。两项均先列观察。小艺断流和 Google 会话续聊均不触发 Rivule 自动重发；Google 的原任务查询作为独立待验入口，不接收仅有会话号的记录。
 
 12 月 3 日补录 OpenClaw A2A 原任务回读，与 webhook 分列观察。固定版本源码直接返回任务对象；终态有保留期限，不能把一次查不到当作重派信号。详见 [原单核验](../docs/OPENCLAW-A2A-RETENTION.zh.md)。
+
+12 月 7 日新增 Make MCP 原执行结果（文档确认、只读待适配）与 AWS AgentCore Runtime 后台会话（仅观察），共 190 个产品入口。Make 能给出原执行号时先取原结果，丢失执行号留待人工；AWS 会话健康只用于环境状态。均无真实调用。已保存完整清单的增量重建可运行 `node catalog/apply-make-agentcore-evidence.mjs catalog/market-merged.json catalog/market-merged.json`，随后重建 HTML 和跑页面检查。完整合并器也载入该证据。

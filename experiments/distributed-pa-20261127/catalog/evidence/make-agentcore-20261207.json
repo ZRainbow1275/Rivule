@@ -1,0 +1,37 @@
+[
+  {
+    "id": "make-scenario-mcp-result",
+    "name": "Make · MCP 原执行结果",
+    "type": "platform",
+    "market": "global",
+    "reviewed": "2026-12-07",
+    "routes": [{"mode":"read","stage":"documented","effect":"read-status","liveTested":false}],
+    "official": [
+      "https://developers.make.com/mcp-server",
+      "https://developers.make.com/api-documentation/api-reference/scenarios",
+      "https://developers.make.com/api-documentation/authentication/api-scopes-overview"
+    ],
+    "limits": [
+      "MCP 超时响应若保有 scenarioId 和 executionId，可用相应结果工具查同一次执行；超时后原执行可能还在运行。",
+      "只记录已拥有执行号的只读路线。授权前核对租户、区域、结果工具和 scenarios:read；排除 scenarios:run，注意真实结果仍需原任务产物验收。",
+      "若超时前没收到执行号，留待原服务查证，不重派。Replay 创建另一执行并使用最新版场景，与查原单不同。"
+    ]
+  },
+  {
+    "id": "aws-agentcore-runtime-async",
+    "name": "AWS Bedrock AgentCore Runtime · 后台会话",
+    "type": "platform",
+    "market": "global",
+    "reviewed": "2026-12-07",
+    "routes": [{"mode":"observe","stage":"documented","effect":"manual-copy","liveTested":false}],
+    "official": [
+      "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-long-run.html",
+      "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-session-endpoints.html",
+      "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html"
+    ],
+    "limits": [
+      "HealthyBusy / Healthy 暴露会话活动状态。即使会话 ID 没变，也不能用会话健康代替带任务编号的执行与交付凭据。",
+      "试点需要用户托管的任务状态端点及独立持久结果存储，固定区域、租户、原任务和工作流版本。仅观察，不把运行时 ping 接成结果查询。"
+    ]
+  }
+]
