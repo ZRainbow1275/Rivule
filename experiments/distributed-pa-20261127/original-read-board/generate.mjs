@@ -10,6 +10,18 @@ assert.deepEqual(fileSignals,{
  'wrong-bytes':{status:'pending',reason:'digest-mismatch'},
  'pinned-version':{status:'verified',reason:'exact-version-and-bytes'}
 });
+const {pinFixtureReference,exportFixture,verifyPinnedProof,verifyFixture}=await import(pathToFileURL(resolve(process.argv[4]??'../portable-file-proof/proof.mjs')).href);
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+const fixtureId=randomBytes(16).toString('hex'), secret=randomBytes(32);
+const referenceBytes=Buffer.from('fixture: R10=3');
+const reference=pinFixtureReference({id:fixtureId,referenceBytes,secret});
+const issue=verifiedBytes=>exportFixture({id:fixtureId,verifiedBytes,secret,signer:privateKey});
+const packet=issue(referenceBytes);
+const compare=(p,ref=reference)=>verifyPinnedProof(p,{reference:ref,signer:publicKey});
+const audit=()=>verifyFixture(packet,{expectedId:fixtureId,expectedBytes:referenceBytes,secret,signer:publicKey});
+const checks=[compare(packet,{}),compare(issue(Buffer.from('fixture: R10=8'))),compare(packet),audit()];
+assert.deepEqual(checks,['pairing-unavailable','proof-mismatch','signed-proof-matches-pinned-reference','fixture-bytes-match']);
 const {ComposedFixture}=await import(pathToFileURL(resolve(process.argv[2])).href);
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +45,8 @@ function scenario(id,title,desc,fn){
    const got=act(), x=v.status(now);
    steps.push({label,hint,signal:got?.reason??got?.observation??null,previous:x.lastOriginalStage,
      readback:x.readback,artifact:x.artifact,review:x.manualReview,conflict:x.quarantine?.generation??null,delivery:x.externalDelivery,
-     ...(id==='file'?{fileResult:got?.fileResult??null}:{})});
+     ...(id==='file'?{fileResult:got?.fileResult??null}:{}),
+     ...(id==='handoff'?{proof:got?.proof??null}:{})});
    return got;
  }
  try {fn(open,step);return {id,title,desc,steps}}
@@ -87,6 +100,13 @@ scenario('file','同名文件核验','同一路径写了两版。先在原单找
  s(a,3,'找到同名旧版','路径一样，但版本不同。不拿旧文件交付。',()=>({fileResult:fileSignals['same-path-old']}));
  s(a,4,'原版本的字节不符','大小相同，内容摘要不同。保留原单，不重派。',()=>({fileResult:fileSignals['wrong-bytes']}));
  s(a,5,'验中原版文件','版本和字节都对上。接下来才是独立验收。',()=>({fileResult:fileSignals['pinned-version']}));
+}),
+scenario('handoff','跨设备文件核验','接收端先核对签名声明。有权读取原件时，再单独核字节。',(open,s)=>{
+ const a=open(),t=a.start(0);a.finish(t,2,result);
+ s(a,3,'只收到签名包','先由授权方固定对照校验码，不能从收到的包取值。',()=>({proof:checks[0]}));
+ s(a,4,'声明与对照不符','签名正确，内容校验码不同。保留原单，原件仍待核。',()=>({proof:checks[1]}));
+ s(a,5,'签名声明与对照吻合','移交编号、公钥与对照校验码匹配。接收端此时没有读取原件。',()=>({proof:checks[2]}));
+ s(a,6,'独立核得原件字节','切到有权读取原件的验收端，按对照原件检查字节。人工验收仍待处理。',()=>({proof:checks[3]}));
 }),
 ];
 writeFileSync('traces.json',JSON.stringify(traces,null,2)+'\n');

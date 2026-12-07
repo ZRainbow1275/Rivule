@@ -24,7 +24,12 @@ function render(){
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
  const [val,tone]=read[x.readback]??['待核对','warn'];
+ const handoffMode=data[scene].id==='handoff';
  const fileMode=data[scene].id==='file';
+ const proofLabel={'pairing-unavailable':'缺对照，待核','proof-mismatch':'与对照不符',
+  'signed-proof-matches-pinned-reference':'与对照吻合','fixture-bytes-match':'与对照吻合'}[x.proof]??'待核对';
+ const proofGood=x.proof==='fixture-bytes-match'||x.proof==='signed-proof-matches-pinned-reference';
+ const bytesGood=x.proof==='fixture-bytes-match';
  const file=x.fileResult, fileGood=file?.status==='verified'&&!x.conflict;
  const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
   file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
@@ -32,9 +37,10 @@ function render(){
  cards.replaceChildren(
   card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
   card('当前查询',val,tone),
-  card(fileMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode?'可读':'内容已匹配'):'待核对',
+  card(fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
    x.conflict?'warn':good?'good':'neutral'),
   ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
+  ...(handoffMode?[card('签名声明',proofLabel,proofGood?'good':'warn'),card('原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral')]:[]),
   card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
  );
 }

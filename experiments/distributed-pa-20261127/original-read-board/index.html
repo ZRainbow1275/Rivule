@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-t5yecl7ydUramCKhOhz/QyCWEY5tq02YgO1qjIdmGdA='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-O9qRa2BP3ytWykc2BvXu8CvPYKPy/EyXca7gJKEob94='; base-uri 'none'; form-action 'none'">
 <title>Rivule · 原单工作台</title>
 <style>
 :root{color-scheme:dark;--bg:#111918;--panel:#192321;--panel2:#1e2a28;--line:#354440;--text:#e1eae3;--muted:#a4b9b0;--aqua:#86e2c7;--amber:#f3c77b;--ink:#171b14}
@@ -346,6 +346,61 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
         }
       }
     ]
+  },
+  {
+    "id": "handoff",
+    "title": "跨设备文件核验",
+    "desc": "接收端先核对签名声明。有权读取原件时，再单独核字节。",
+    "steps": [
+      {
+        "label": "只收到签名包",
+        "hint": "先由授权方固定对照校验码，不能从收到的包取值。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "proof": "pairing-unavailable"
+      },
+      {
+        "label": "声明与对照不符",
+        "hint": "签名正确，内容校验码不同。保留原单，原件仍待核。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "proof": "proof-mismatch"
+      },
+      {
+        "label": "签名声明与对照吻合",
+        "hint": "移交编号、公钥与对照校验码匹配。接收端此时没有读取原件。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "proof": "signed-proof-matches-pinned-reference"
+      },
+      {
+        "label": "独立核得原件字节",
+        "hint": "切到有权读取原件的验收端，按对照原件检查字节。人工验收仍待处理。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "proof": "fixture-bytes-match"
+      }
+    ]
   }
 ]
 </script><script>const $=(s,p=document)=>p.querySelector(s);
@@ -374,7 +429,12 @@ function render(){
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
  const [val,tone]=read[x.readback]??['待核对','warn'];
+ const handoffMode=data[scene].id==='handoff';
  const fileMode=data[scene].id==='file';
+ const proofLabel={'pairing-unavailable':'缺对照，待核','proof-mismatch':'与对照不符',
+  'signed-proof-matches-pinned-reference':'与对照吻合','fixture-bytes-match':'与对照吻合'}[x.proof]??'待核对';
+ const proofGood=x.proof==='fixture-bytes-match'||x.proof==='signed-proof-matches-pinned-reference';
+ const bytesGood=x.proof==='fixture-bytes-match';
  const file=x.fileResult, fileGood=file?.status==='verified'&&!x.conflict;
  const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
   file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
@@ -382,9 +442,10 @@ function render(){
  cards.replaceChildren(
   card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
   card('当前查询',val,tone),
-  card(fileMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode?'可读':'内容已匹配'):'待核对',
+  card(fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
    x.conflict?'warn':good?'good':'neutral'),
   ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
+  ...(handoffMode?[card('签名声明',proofLabel,proofGood?'good':'warn'),card('原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral')]:[]),
   card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
  );
 }
