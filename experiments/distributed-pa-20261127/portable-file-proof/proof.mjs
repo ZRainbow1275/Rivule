@@ -18,6 +18,12 @@ function encode(id,proof,signature){
  return JSON.stringify({format:tag,id,proof,signature});
 }
 
+// Only the independently authorized reference holder runs this step.
+export function pinFixtureReference({id,referenceBytes,secret}){
+ if(!hex(id,32))throw Error('invalid fixture reference id');
+ return Object.freeze({id,proof:fingerprint(id,referenceBytes,secret)});
+}
+
 // Input bytes must come from the verified offline fixture, not a provider status.
 export function exportFixture({id,verifiedBytes,secret,signer}){
  if(!hex(id,32)||!validKey(signer,'private'))throw Error('invalid fixture exporter pairing');
@@ -27,17 +33,32 @@ export function exportFixture({id,verifiedBytes,secret,signer}){
 
 // expectedBytes and signer must already be pinned separately on the receiving
 // device. The packet carries neither a verifier key nor expected file bytes.
-export function verifyFixture(packet,{expectedId,expectedBytes,secret,signer}={}){
+function readSigned(packet,expectedId,signer){
  if(typeof packet!=='string'||Buffer.byteLength(packet)>512)return 'invalid-packet';
  let row;
  try{row=JSON.parse(packet);}catch{return 'invalid-packet';}
  if(row?.format!==tag||!hex(row.id,32)||!hex(row.proof,64)||!hex(row.signature,128)||
    encode(row.id,row.proof,row.signature)!==packet)return 'invalid-packet';
  if(!hex(expectedId,32)||row.id!==expectedId)return 'handoff-mismatch';
- if(!validKey(signer,'public')||!Buffer.isBuffer(expectedBytes))return 'pairing-unavailable';
+ if(!validKey(signer,'public'))return 'pairing-unavailable';
  if(!verify(null,body(row.id,row.proof),signer,Buffer.from(row.signature,'hex')))return 'signature-mismatch';
+ return row;
+}
+
+const proofEqual=(a,b)=>timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
+
+export function verifyFixture(packet,{expectedId,expectedBytes,secret,signer}={}){
+ const row=readSigned(packet,expectedId,signer);
+ if(typeof row==='string')return row;
  let expected;
  try{expected=fingerprint(expectedId,expectedBytes,secret);}catch{return 'pairing-unavailable';}
- if(!timingSafeEqual(Buffer.from(row.proof,'hex'),Buffer.from(expected,'hex')))return 'file-mismatch';
- return 'fixture-bytes-match';
+ return proofEqual(row.proof,expected)?'fixture-bytes-match':'file-mismatch';
+}
+
+// Separate authorization must pin this reference BEFORE a packet is imported.
+export function verifyPinnedProof(packet,{reference,signer}={}){
+ if(!hex(reference?.id,32)||!hex(reference?.proof,64))return 'pairing-unavailable';
+ const row=readSigned(packet,reference.id,signer);
+ if(typeof row==='string')return row;
+ return proofEqual(row.proof,reference.proof)?'signed-proof-matches-pinned-reference':'proof-mismatch';
 }
