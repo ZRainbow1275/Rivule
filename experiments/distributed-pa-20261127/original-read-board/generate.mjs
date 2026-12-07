@@ -1,6 +1,15 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
 if (!process.argv[2]) throw Error('pass a path to the assembled composed.mjs fixture');
+const fileFixture=resolve(process.argv[3]??'../bailian-artifact-readback');
+const fileSignals=JSON.parse(execFileSync('python3',['file_replay.py',fileFixture],{encoding:'utf8',timeout:5000}));
+assert.deepEqual(fileSignals,{
+ 'same-path-old':{status:'pending',reason:'original-version-missing'},
+ 'wrong-bytes':{status:'pending',reason:'digest-mismatch'},
+ 'pinned-version':{status:'verified',reason:'exact-version-and-bytes'}
+});
 const {ComposedFixture}=await import(pathToFileURL(resolve(process.argv[2])).href);
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +32,8 @@ function scenario(id,title,desc,fn){
  function step(v,now,label,hint,act=()=>null){
    const got=act(), x=v.status(now);
    steps.push({label,hint,signal:got?.reason??got?.observation??null,previous:x.lastOriginalStage,
-     readback:x.readback,artifact:x.artifact,review:x.manualReview,conflict:x.quarantine?.generation??null,delivery:x.externalDelivery});
+     readback:x.readback,artifact:x.artifact,review:x.manualReview,conflict:x.quarantine?.generation??null,delivery:x.externalDelivery,
+     ...(id==='file'?{fileResult:got?.fileResult??null}:{})});
    return got;
  }
  try {fn(open,step);return {id,title,desc,steps}}
@@ -70,6 +80,13 @@ scenario('dispute','原单证据冲突','同一原单的执行终态前后矛盾
  const t3=a.start(30008);
  s(a,30010,'原单重读后','产物匹配，验收仍待处理。',()=>a.finish(t3,30010,result));
  s(a,30011,'独立验收重新完成','原执行与验收分别确认，未发送到外部渠道。',()=>a.review({verifier:scope.verifier,...a.status(30010).receipt}));
+}),
+scenario('file','同名文件核验','同一路径写了两版。先在原单找文本，再按原版本验文件。',(open,s)=>{
+ const a=open(), t=a.start(0);
+ s(a,2,'执行结束，文本可读','原单最终文本已读回，文件单独核对。',()=>a.finish(t,2,result));
+ s(a,3,'找到同名旧版','路径一样，但版本不同。不拿旧文件交付。',()=>({fileResult:fileSignals['same-path-old']}));
+ s(a,4,'原版本的字节不符','大小相同，内容摘要不同。保留原单，不重派。',()=>({fileResult:fileSignals['wrong-bytes']}));
+ s(a,5,'验中原版文件','版本和字节都对上。接下来才是独立验收。',()=>({fileResult:fileSignals['pinned-version']}));
 }),
 ];
 writeFileSync('traces.json',JSON.stringify(traces,null,2)+'\n');

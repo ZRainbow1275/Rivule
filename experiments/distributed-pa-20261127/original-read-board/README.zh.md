@@ -11,3 +11,9 @@
 来源：实验分支 417ae52871d44451843d45b9d49991cee174006e 的 original-read-composed，照该实验的 README 生成含 composed.mjs 的台架目录。先运行 `node generate.mjs /path/to/fixture/composed.mjs` 重建 20 帧轨迹，再运行 `node build.mjs` 输出单文件。使用 Node 24。`node --test board.test.mjs` 验证单页脚本哈希、离线资源限制、四条时间线中的文案和状态、键盘与步进边界。DOM 替身对所有 20 帧做断言，另用真实 Chrome 验证了 6 个关键节点、状态卡片、键盘切换和步进。详见 browser-qa.zh.md。
 
 本演练未接入线上 V388、真实账号或第三方服务。演练能核对工作台呈现，真实 PA 的选择仍由用户决定。
+
+## 同名文件核验回放
+
+第 5 个情境使用原 SQLite 文本账本和 Python 文件验收器各自产生的结果。四帧同时展示执行已结束、文本可读、文件状态、独立验收和外送。只核到原版文件不把独立验收点亮，找到旧版或读到同长度的错误内容也不重派。内部桌面 Chrome 点击、键盘切换和 7 项 DOM 回归已验；没有部署或访问实际账号。
+
+生成时把百炼测试夹具放在同级的 `bailian-artifact-readback`，参数二可指定替代目录。按上方命令重新生成后运行 `node build.mjs && node --test board.test.mjs`。单独使用 `index.html` 不需要运行工具或联网。

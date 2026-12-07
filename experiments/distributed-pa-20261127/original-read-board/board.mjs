@@ -24,11 +24,17 @@ function render(){
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
  const [val,tone]=read[x.readback]??['待核对','warn'];
+ const fileMode=data[scene].id==='file';
+ const file=x.fileResult, fileGood=file?.status==='verified'&&!x.conflict;
+ const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
+  file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
  const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
  cards.replaceChildren(
   card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
   card('当前查询',val,tone),
-  card('产物',x.conflict?'隔离中':good?'内容已匹配':'待核对',x.conflict?'warn':good?'good':'neutral'),
+  card(fileMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode?'可读':'内容已匹配'):'待核对',
+   x.conflict?'warn':good?'good':'neutral'),
+  ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
   card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
  );
 }

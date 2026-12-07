@@ -40,7 +40,7 @@ test('all trace labels and visible artifact axis are exactly reproduced',()=>{
    const s=scene.steps[j];a.click('step'+j);
    assert.equal(a.read('summary'),s.label);assert.equal(a.read('caption'),s.hint);
    assert.equal(a.get('step'+j).attrs['aria-current'],'step');
-   assert.equal(a.card(2),s.conflict?'隔离中':s.artifact==='verified-synthetic'?'内容已匹配':'待核对');
+   assert.equal(a.card(2),scene.id==='file'?'可读':s.conflict?'隔离中':s.artifact==='verified-synthetic'?'内容已匹配':'待核对');
    assert.equal(s.delivery,'not-sent');
   }
  }
@@ -62,8 +62,21 @@ test('owner recheck does not reinstate previous review',()=>{
 });
 test('keyboard tablist, step boundaries and focus are preserved',()=>{
  const a=app();assert.equal(a.get('prev').disabled,true);a.press('End');
- assert.equal(a.get('tab3').focused,true);a.press('ArrowRight');assert.equal(a.get('tab0').attrs['aria-selected'],'true');
+ assert.equal(a.get('tab4').focused,true);a.press('ArrowRight');assert.equal(a.get('tab0').attrs['aria-selected'],'true');
  a.click('next');a.click('next');a.click('next');
  assert.equal(a.get('next').disabled,true);assert.equal(a.get('prev').focused,true);
  a.click('prev');assert.equal(a.read('count'),'03 / 04');
+});
+
+test('file proof stays separate from execution, readable text, review and outbound status',()=>{
+ const a=app();a.click('tab4');
+ const expected=['待核对','同名旧版，待核','字节不符，待核','原版已核'];
+ for(let i=0;i<expected.length;i++){
+  a.click('step'+i);
+  assert.equal(a.card(0),'执行已结束');
+  assert.equal(a.card(2),'可读');
+  assert.equal(a.card(3),expected[i]);
+  assert.equal(a.card(4),'待验收');
+  assert.equal(traces[4].steps[i].delivery,'not-sent');
+ }
 });

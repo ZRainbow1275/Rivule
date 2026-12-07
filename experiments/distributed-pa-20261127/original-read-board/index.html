@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-OUjRaJltnRl2+WCGf/cxtWgOVog2Huq41UL0QLxG+CU='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-t5yecl7ydUramCKhOhz/QyCWEY5tq02YgO1qjIdmGdA='; base-uri 'none'; form-action 'none'">
 <title>Rivule · 原单工作台</title>
 <style>
 :root{color-scheme:dark;--bg:#111918;--panel:#192321;--panel2:#1e2a28;--line:#354440;--text:#e1eae3;--muted:#a4b9b0;--aqua:#86e2c7;--amber:#f3c77b;--ink:#171b14}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 83% 0%,#25352e 0,transparent 54%),var(--bg);color:var(--text);font:400 16px/1.5 system-ui,sans-serif;min-height:100vh}
 main{max-width:1130px;padding:clamp(18px,4.5vw,55px);margin:auto}h1,h2,h3,p,dl,dd,ol{margin:0}h1{font-size:clamp(32px,5vw,54px);line-height:1.15;font-weight:680;letter-spacing:-.04em}h2{font-size:23px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--muted);margin-bottom:clamp(15px,3vw,26px)}.mark{font:700 24px/1 serif;color:var(--aqua)}.badge{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;margin-left:auto;color:var(--aqua)}header p{margin-top:9px;color:var(--muted)}
-#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:28px 0 12px}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:28px 0 12px}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:.55em .78em}button:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
 .tab{font-size:14px;text-align:center;min-width:0}.tab[aria-selected=true]{background:var(--aqua);color:var(--ink);border-color:var(--aqua);font-weight:650}
 #desk{border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,30px);background:var(--panel);box-shadow:0 22px 70px #0b121199}
@@ -21,6 +21,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.card dt{font-size:12px;color:var(--muted)}.card dd{margin:2px 0 0;font-weight:650;font-size:15px}.info dd{color:var(--aqua)}.good dd{color:#a5ecac}.warn dd{color:var(--amber)}
 .controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
 @media(max-width:690px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.live{grid-row:1}#log{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{margin-top:19px}button.tab{padding:.36em}.top p{font-size:13px}}
+@media(max-width:500px){#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:370px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#log{grid-template-columns:1fr}}
 </style></head>
 <body><main><header><div class="brand"><span class="mark" aria-hidden="true">≈</span><span>Rivule</span><span class="badge">离线演练</span></div><h1>原单工作台</h1><p>看清执行停在哪，产物由谁验收。</p></header>
@@ -281,6 +282,70 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
         "delivery": "not-sent"
       }
     ]
+  },
+  {
+    "id": "file",
+    "title": "同名文件核验",
+    "desc": "同一路径写了两版。先在原单找文本，再按原版本验文件。",
+    "steps": [
+      {
+        "label": "执行结束，文本可读",
+        "hint": "原单最终文本已读回，文件单独核对。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": null
+      },
+      {
+        "label": "找到同名旧版",
+        "hint": "路径一样，但版本不同。不拿旧文件交付。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "pending",
+          "reason": "original-version-missing"
+        }
+      },
+      {
+        "label": "原版本的字节不符",
+        "hint": "大小相同，内容摘要不同。保留原单，不重派。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "pending",
+          "reason": "digest-mismatch"
+        }
+      },
+      {
+        "label": "验中原版文件",
+        "hint": "版本和字节都对上。接下来才是独立验收。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "verified",
+          "reason": "exact-version-and-bytes"
+        }
+      }
+    ]
   }
 ]
 </script><script>const $=(s,p=document)=>p.querySelector(s);
@@ -309,11 +374,17 @@ function render(){
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
  const [val,tone]=read[x.readback]??['待核对','warn'];
+ const fileMode=data[scene].id==='file';
+ const file=x.fileResult, fileGood=file?.status==='verified'&&!x.conflict;
+ const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
+  file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
  const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
  cards.replaceChildren(
   card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
   card('当前查询',val,tone),
-  card('产物',x.conflict?'隔离中':good?'内容已匹配':'待核对',x.conflict?'warn':good?'good':'neutral'),
+  card(fileMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode?'可读':'内容已匹配'):'待核对',
+   x.conflict?'warn':good?'good':'neutral'),
+  ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
   card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
  );
 }

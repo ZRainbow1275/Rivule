@@ -246,5 +246,69 @@
         "delivery": "not-sent"
       }
     ]
+  },
+  {
+    "id": "file",
+    "title": "同名文件核验",
+    "desc": "同一路径写了两版。先在原单找文本，再按原版本验文件。",
+    "steps": [
+      {
+        "label": "执行结束，文本可读",
+        "hint": "原单最终文本已读回，文件单独核对。",
+        "signal": "artifact-matched",
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": null
+      },
+      {
+        "label": "找到同名旧版",
+        "hint": "路径一样，但版本不同。不拿旧文件交付。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "pending",
+          "reason": "original-version-missing"
+        }
+      },
+      {
+        "label": "原版本的字节不符",
+        "hint": "大小相同，内容摘要不同。保留原单，不重派。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "pending",
+          "reason": "digest-mismatch"
+        }
+      },
+      {
+        "label": "验中原版文件",
+        "hint": "版本和字节都对上。接下来才是独立验收。",
+        "signal": null,
+        "previous": "completed",
+        "readback": "idle",
+        "artifact": "verified-synthetic",
+        "review": "pending",
+        "conflict": null,
+        "delivery": "not-sent",
+        "fileResult": {
+          "status": "verified",
+          "reason": "exact-version-and-bytes"
+        }
+      }
+    ]
   }
 ]
