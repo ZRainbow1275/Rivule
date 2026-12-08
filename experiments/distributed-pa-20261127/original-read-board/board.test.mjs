@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const traces=JSON.parse(file('traces.json'));
 const html=file('index.html');
-const ids=['trace','tabs','log','cards','summary','caption','case-title','case-desc','desk','count','prev','next'];
+const ids=['trace','tabs','log','cards','summary','caption','case-title','case-desc','desk','count','prev','next','locator'];
 class Element {
  constructor(tag){this.tag=tag;this.attrs={};this.events={};this.children=[];this.textContent='';}
  setAttribute(k,v){this.attrs[k]=v}
@@ -15,14 +15,21 @@ class Element {
  replaceChildren(...xs){this.children=xs}
  focus(){this.focused=true}
 }
-function app(){
+function app(hash='',denied=false){
  const nodes=new Map(ids.map(k=>[k,new Element(k)]));
  const get=k=>nodes.get(k)??find(nodes.get('tabs'),k)??find(nodes.get('log'),k);
  const find=(e,k)=>e.id===k?e:e.children.map(child=>find(child,k)).find(Boolean);
  get('trace').textContent=JSON.stringify(traces);
  const document={querySelector:s=>get(s.slice(1)),createElement:t=>new Element(t)};
- vm.runInNewContext(file('board.mjs'),{document});
- return {get,click:k=>get(k).events.click(), read:k=>get(k).textContent,card:i=>get('cards').children[i].children[1].textContent,
+ const location={hash}, writes=[], events={};
+ const window={addEventListener:(name,fn)=>{events[name]=fn}};
+ const history={replaceState:(_state,_title,value)=>{
+  if(denied)throw Error('History API unavailable');
+  writes.push(value);
+  location.hash=value;
+ }};
+ vm.runInNewContext(file('board.mjs'),{document,location,history,window});
+ return {location,writes,jump:hash=>{location.hash=hash;events.hashchange()},get,click:k=>get(k).events.click(), read:k=>get(k).textContent,card:i=>get('cards').children[i].children[1].textContent,
  press:k=>get('tabs').events.keydown({key:k,preventDefault(){}})};
 }
 test('standalone includes verified script hash, exact embedded trace and no outbound resources',()=>{
@@ -94,4 +101,36 @@ test('signed declaration never marks bytes or human review before independent ch
   assert.equal(traces[5].steps[i].delivery,'not-sent');
  }
  assert.doesNotMatch(html,/fixture: R10|privateKey|signature":/);
+});
+
+test('all 28 fixture steps reopen at the exact same evidence',()=>{
+ assert.equal(traces.reduce((sum,t)=>sum+t.steps.length,0),28);
+ for(const t of traces)for(const [i,s] of t.steps.entries()){
+  const hash='#replay='+t.id+'.'+(i+1), a=app(hash);
+  assert.equal(a.read('summary'),s.label);
+  assert.equal(a.get('locator').attrs.href,hash);
+  assert.equal(a.get('step'+i).attrs['aria-current'],'step');
+  assert.equal(a.writes.length,0);
+ }
+});
+test('unknown, out-of-range and noncanonical locators fall back with no write',()=>{
+ for(const hash of ['#replay=other.1','#replay=file.5','#replay=file.01','#replay=restart.0','#replay=file.2&task=x','#replay=file.%32','#replay=restart.999','#replay=constructor.1']){
+  const a=app(hash);assert.equal(a.read('summary'),traces[0].steps[0].label);
+  assert.equal(a.get('locator').attrs.href,'#replay=concurrency.1');assert.equal(a.writes.length,0);
+ }
+});
+test('navigation, refresh and externally changed hash do not move verification between frames',()=>{
+ const a=app('#replay=handoff.3');
+ assert.equal(a.card(4),'待核对');
+ a.click('next');
+ assert.equal(a.location.hash,'#replay=handoff.4');assert.equal(a.card(4),'原件已核');
+ a.jump('#replay=handoff.3');
+ assert.equal(a.card(4),'待核对');assert.equal(a.card(5),'待验收');
+ a.press('Home');
+ assert.equal(a.location.hash,'#replay=concurrency.1');
+ assert.deepEqual(a.writes,['#replay=handoff.4','#replay=concurrency.1']);
+ const restricted=app('#replay=handoff.3',true);
+ restricted.click('next');
+ assert.equal(restricted.card(4),'原件已核');
+ assert.equal(restricted.get('locator').attrs.href,'#replay=handoff.4');
 });

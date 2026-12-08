@@ -4,9 +4,20 @@ const tabs=$('#tabs'), log=$('#log'), cards=$('#cards'), summary=$('#summary'), 
 const read={reading:['查原单中','info'],idle:['暂无查询','neutral'],'read-expired':['上次查询已过期','warn'],
  'rate-limited':['限流暂停','warn'],quarantined:['冲突隔离','warn']};
 let scene=0, frame=0;
+function readLocator(){
+ const match=/^#replay=([a-z]+)\.([1-9][0-9]?)$/.exec(location.hash);
+ const k=match?data.findIndex(row=>row.id===match[1]):-1;
+ const i=match?Number(match[2])-1:-1;
+ [scene,frame]=k>=0&&i<data[k].steps.length?[k,i]:[0,0];
+}
+function locator(){return '#replay='+data[scene].id+'.'+(frame+1)}
+function update(){
+ try{if(location.hash!==locator())history.replaceState(null,'',locator())}catch{}
+ render();
+}
 function el(tag,text,cl){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(cl)e.className=cl;return e;}
-function onStep(k){frame=k;render();$('#step'+k).focus();}
-function onTab(k){scene=k;frame=0;render();$('#tab'+k).focus();}
+function onStep(k){frame=k;update();$('#step'+k).focus();}
+function onTab(k){scene=k;frame=0;update();$('#tab'+k).focus();}
 data.forEach(({title},k)=>{const b=el('button',title,'tab');b.id='tab'+k;b.setAttribute('aria-controls','desk');b.setAttribute('role','tab');b.addEventListener('click',()=>onTab(k));tabs.append(b)});
 tabs.addEventListener('keydown',e=>{const k=e.key==='ArrowRight'?(scene+1)%data.length:e.key==='ArrowLeft'?(scene+data.length-1)%data.length:e.key==='Home'?0:e.key==='End'?data.length-1:null;if(k===null)return;e.preventDefault();onTab(k)});
 function card(title,value,tone){const box=el('div',null,'card '+tone);box.append(el('dt',title),el('dd',value));return box}
@@ -15,6 +26,7 @@ function render(){
  [...tabs.children].forEach((b,k)=>{b.setAttribute('aria-selected',String(k===scene));b.tabIndex=k===scene?0:-1});
  $('#desk').setAttribute('aria-labelledby','tab'+scene);
  $('#case-title').textContent=title;$('#case-desc').textContent=desc;
+ $('#locator').setAttribute('href',locator());
  $('#count').textContent=String(frame+1).padStart(2,'0')+' / '+String(steps.length).padStart(2,'0');
  $('#prev').disabled=frame===0;$('#next').disabled=frame===steps.length-1;
  log.replaceChildren(...steps.map((s,i)=>{
@@ -44,6 +56,8 @@ function render(){
   card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
  );
 }
-$('#prev').addEventListener('click',()=>{if(frame>0){frame--;render();if($('#prev').disabled)$('#next').focus()}});
-$('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;render();if($('#next').disabled)$('#prev').focus()}});
+$('#prev').addEventListener('click',()=>{if(frame>0){frame--;update();if($('#prev').disabled)$('#next').focus()}});
+$('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;update();if($('#next').disabled)$('#prev').focus()}});
+window.addEventListener('hashchange',()=>{readLocator();render()});
+readLocator();
 render();
