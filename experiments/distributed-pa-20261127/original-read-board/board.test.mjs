@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const traces=JSON.parse(file('traces.json'));
 const html=file('index.html');
-const ids=['trace','tabs','log','cards','summary','caption','case-title','case-desc','desk','count','prev','next','locator'];
+const ids=['trace','tabs','log','cards','summary','caption','case-title','case-desc','desk','count','prev','next','locator','delta','delta-title','delta-list'];
 class Element {
  constructor(tag){this.tag=tag;this.attrs={};this.events={};this.children=[];this.textContent='';}
  setAttribute(k,v){this.attrs[k]=v}
@@ -133,4 +133,27 @@ test('navigation, refresh and externally changed hash do not move verification b
  restricted.click('next');
  assert.equal(restricted.card(4),'原件已核');
  assert.equal(restricted.get('locator').attrs.href,'#replay=handoff.4');
+});
+
+test('comparison lists true evidence changes without upgrading independent acceptance',()=>{
+ const a=app('#replay=handoff.3');
+ const readDelta=()=>a.get('delta-list').children.map(li=>li.children.map(item=>item.textContent));
+ assert.deepEqual(readDelta(),[['签名声明','与对照不符 → 与对照吻合']]);
+ a.click('next');
+ assert.deepEqual(readDelta(),[['原件字节','待核对 → 原件已核']]);
+ assert.equal(a.card(5),'待验收');
+ a.press('Home');
+ assert.equal(a.get('delta').hidden,true);
+ assert.deepEqual(readDelta(),[]);
+});
+test('no changes in fixture status bars remains explicit and first frames expose no prior state',()=>{
+ for(const t of traces)assert.equal(app('#replay='+t.id+'.1').get('delta').hidden,true);
+ let neutral=0;
+ for(const t of traces)for(let i=2;i<=t.steps.length;i++){
+  const a=app('#replay='+t.id+'.'+i), rows=a.get('delta-list').children;
+  if(rows.length===0){
+   assert.match(a.read('delta-title'),/状态栏无变化/);neutral++;
+  }else assert.equal(a.read('delta-title'),'较上一步 · '+rows.length+' 项变化');
+ }
+ assert.ok(neutral>0);
 });

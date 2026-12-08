@@ -35,9 +35,30 @@ function render(){
   if(i===frame)b.setAttribute('aria-current','step');b.addEventListener('click',()=>onStep(i));li.append(b);return li
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
+ const current=projection(data[scene].id,x);
+ cards.replaceChildren(...current.map(row=>card(...row)));
+ const prev=frame>0?projection(data[scene].id,steps[frame-1]):null;
+ const delta=$('#delta'), entries=$('#delta-list');
+ if(!prev){
+  delta.hidden=true;
+  entries.replaceChildren();
+  return;
+ }
+ delta.hidden=false;
+ const changed=current.flatMap(([title,value],i)=>{
+  const [,old]=prev[i];
+  if(old===value)return [];
+  const li=el('li',null);
+  li.append(el('strong',title),el('span',old+' → '+value));
+  return [li];
+ });
+ $('#delta-title').textContent=changed.length?'较上一步 · '+changed.length+' 项变化':'较上一步 · 状态栏无变化';
+ entries.replaceChildren(...changed);
+}
+function projection(id,x){
  const [val,tone]=read[x.readback]??['待核对','warn'];
- const handoffMode=data[scene].id==='handoff';
- const fileMode=data[scene].id==='file';
+ const handoffMode=id==='handoff';
+ const fileMode=id==='file';
  const proofLabel={'pairing-unavailable':'缺对照，待核','proof-mismatch':'与对照不符',
   'signed-proof-matches-pinned-reference':'与对照吻合','fixture-bytes-match':'与对照吻合'}[x.proof]??'待核对';
  const proofGood=x.proof==='fixture-bytes-match'||x.proof==='signed-proof-matches-pinned-reference';
@@ -46,15 +67,15 @@ function render(){
  const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
   file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
  const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
- cards.replaceChildren(
-  card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
-  card('当前查询',val,tone),
-  card(fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
-   x.conflict?'warn':good?'good':'neutral'),
-  ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
-  ...(handoffMode?[card('签名声明',proofLabel,proofGood?'good':'warn'),card('原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral')]:[]),
-  card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
- );
+ return [
+  ['原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'],
+  ['当前查询',val,tone],
+  [fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
+   x.conflict?'warn':good?'good':'neutral'],
+  ...(fileMode?[['原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral']]:[]),
+  ...(handoffMode?[['签名声明',proofLabel,proofGood?'good':'warn'],['原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral']]:[]),
+  ['独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral']
+ ];
 }
 $('#prev').addEventListener('click',()=>{if(frame>0){frame--;update();if($('#prev').disabled)$('#next').focus()}});
 $('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;update();if($('#next').disabled)$('#prev').focus()}});

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-T974nbx4rwFMH82Mjl1KSmvCVSgDbFEDOlRlh4Fm9wo='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Yc8hoH0ZsIXfZuaiR58knrhCrN8JaHp9qwsB8vxt2Po='; base-uri 'none'; form-action 'none'">
 <title>Rivule · 原单工作台</title>
 <style>
 :root{color-scheme:dark;--bg:#111918;--panel:#192321;--panel2:#1e2a28;--line:#354440;--text:#e1eae3;--muted:#a4b9b0;--aqua:#86e2c7;--amber:#f3c77b;--ink:#171b14}
@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .live{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;min-width:0}
 #summary{font-size:20px}#caption{font-size:14px;color:var(--muted);margin:6px 0 17px;min-height:42px}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.card dt{font-size:12px;color:var(--muted)}.card dd{margin:2px 0 0;font-weight:650;font-size:15px}.info dd{color:var(--aqua)}.good dd{color:#a5ecac}.warn dd{color:var(--amber)}
-.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.locator{display:inline-block;margin-top:12px;font-size:13px;color:var(--aqua);text-underline-offset:3px}.locator:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.delta{margin-top:14px;border:1px solid var(--line);border-radius:8px;padding:8px 11px;color:var(--muted);font-size:13px}.delta summary{cursor:pointer;color:var(--text);font-weight:600}.delta ul{padding-left:18px;margin:7px 0 0}.delta li+li{margin-top:4px}.delta strong{font-weight:600;margin-right:.55em}.locator{display:inline-block;margin-top:12px;font-size:13px;color:var(--aqua);text-underline-offset:3px}.locator:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
 @media(max-width:690px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.live{grid-row:1}#log{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{margin-top:19px}button.tab{padding:.36em}#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.top p{font-size:13px}}
 @media(max-width:500px){#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:370px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#log{grid-template-columns:1fr}}
@@ -30,6 +30,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
  <div class="top"><div><h2 id="case-title"></h2><p id="case-desc"></p></div><span id="count" class="counter" aria-label="当前演练步骤"></span></div>
  <div class="grid"><ol id="log" aria-label="演练时间线"></ol>
   <div class="live"><div aria-live="polite"><h3 id="summary"></h3><p id="caption"></p><dl id="cards"></dl></div>
+  <details id="delta" class="delta" hidden><summary id="delta-title">较上一步</summary><ul id="delta-list"></ul></details>
   <div class="channel">外部渠道 · 未发送　　真实试点 · 待决定</div>
   <div class="controls"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
   <a id="locator" class="locator">本步定位</a>
@@ -441,9 +442,30 @@ function render(){
   if(i===frame)b.setAttribute('aria-current','step');b.addEventListener('click',()=>onStep(i));li.append(b);return li
  }));
  summary.textContent=x.label;caption.textContent=x.hint;
+ const current=projection(data[scene].id,x);
+ cards.replaceChildren(...current.map(row=>card(...row)));
+ const prev=frame>0?projection(data[scene].id,steps[frame-1]):null;
+ const delta=$('#delta'), entries=$('#delta-list');
+ if(!prev){
+  delta.hidden=true;
+  entries.replaceChildren();
+  return;
+ }
+ delta.hidden=false;
+ const changed=current.flatMap(([title,value],i)=>{
+  const [,old]=prev[i];
+  if(old===value)return [];
+  const li=el('li',null);
+  li.append(el('strong',title),el('span',old+' → '+value));
+  return [li];
+ });
+ $('#delta-title').textContent=changed.length?'较上一步 · '+changed.length+' 项变化':'较上一步 · 状态栏无变化';
+ entries.replaceChildren(...changed);
+}
+function projection(id,x){
  const [val,tone]=read[x.readback]??['待核对','warn'];
- const handoffMode=data[scene].id==='handoff';
- const fileMode=data[scene].id==='file';
+ const handoffMode=id==='handoff';
+ const fileMode=id==='file';
  const proofLabel={'pairing-unavailable':'缺对照，待核','proof-mismatch':'与对照不符',
   'signed-proof-matches-pinned-reference':'与对照吻合','fixture-bytes-match':'与对照吻合'}[x.proof]??'待核对';
  const proofGood=x.proof==='fixture-bytes-match'||x.proof==='signed-proof-matches-pinned-reference';
@@ -452,15 +474,15 @@ function render(){
  const files=fileGood?'原版已核':file?.reason==='original-version-missing'?'同名旧版，待核':
   file?.reason==='digest-mismatch'?'字节不符，待核':'待核对';
  const good=x.artifact==='verified-synthetic', reviewed=x.review==='fixture-reviewed';
- cards.replaceChildren(
-  card('原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'),
-  card('当前查询',val,tone),
-  card(fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
-   x.conflict?'warn':good?'good':'neutral'),
-  ...(fileMode?[card('原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral')]:[]),
-  ...(handoffMode?[card('签名声明',proofLabel,proofGood?'good':'warn'),card('原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral')]:[]),
-  card('独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral')
- );
+ return [
+  ['原端上次记录',x.previous==='completed'?'执行已结束':'尚无记录',x.previous?'info':'neutral'],
+  ['当前查询',val,tone],
+  [fileMode||handoffMode?'最终文本':'产物',x.conflict?'隔离中':good?(fileMode||handoffMode?'可读':'内容已匹配'):'待核对',
+   x.conflict?'warn':good?'good':'neutral'],
+  ...(fileMode?[['原文件',x.conflict?'隔离中':files,x.conflict?'warn':fileGood?'good':file?'warn':'neutral']]:[]),
+  ...(handoffMode?[['签名声明',proofLabel,proofGood?'good':'warn'],['原件字节',bytesGood?'原件已核':'待核对',bytesGood?'good':'neutral']]:[]),
+  ['独立验收',reviewed?'演练已通过':'待验收',reviewed?'good':'neutral']
+ ];
 }
 $('#prev').addEventListener('click',()=>{if(frame>0){frame--;update();if($('#prev').disabled)$('#next').focus()}});
 $('#next').addEventListener('click',()=>{if(frame<data[scene].steps.length-1){frame++;update();if($('#next').disabled)$('#prev').focus()}});

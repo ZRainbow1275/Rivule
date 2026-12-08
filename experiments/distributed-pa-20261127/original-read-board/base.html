@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .live{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start;min-width:0}
 #summary{font-size:20px}#caption{font-size:14px;color:var(--muted);margin:6px 0 17px;min-height:42px}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.card dt{font-size:12px;color:var(--muted)}.card dd{margin:2px 0 0;font-weight:650;font-size:15px}.info dd{color:var(--aqua)}.good dd{color:#a5ecac}.warn dd{color:var(--amber)}
-.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.locator{display:inline-block;margin-top:12px;font-size:13px;color:var(--aqua);text-underline-offset:3px}.locator:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:19px}.controls button{background:transparent}.controls button:not(:disabled):hover{border-color:var(--aqua)}button:disabled{opacity:.45;cursor:default}.delta{margin-top:14px;border:1px solid var(--line);border-radius:8px;padding:8px 11px;color:var(--muted);font-size:13px}.delta summary{cursor:pointer;color:var(--text);font-weight:600}.delta ul{padding-left:18px;margin:7px 0 0}.delta li+li{margin-top:4px}.delta strong{font-weight:600;margin-right:.55em}.locator{display:inline-block;margin-top:12px;font-size:13px;color:var(--aqua);text-underline-offset:3px}.locator:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}.channel{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.02em}
 @media(max-width:690px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.live{grid-row:1}#log{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{margin-top:19px}button.tab{padding:.36em}#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.top p{font-size:13px}}
 @media(max-width:500px){#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:370px){#tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#log{grid-template-columns:1fr}}
@@ -30,6 +30,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
  <div class="top"><div><h2 id="case-title"></h2><p id="case-desc"></p></div><span id="count" class="counter" aria-label="当前演练步骤"></span></div>
  <div class="grid"><ol id="log" aria-label="演练时间线"></ol>
   <div class="live"><div aria-live="polite"><h3 id="summary"></h3><p id="caption"></p><dl id="cards"></dl></div>
+  <details id="delta" class="delta" hidden><summary id="delta-title">较上一步</summary><ul id="delta-list"></ul></details>
   <div class="channel">外部渠道 · 未发送　　真实试点 · 待决定</div>
   <div class="controls"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
   <a id="locator" class="locator">本步定位</a>
