@@ -1,0 +1,23 @@
+test_conflict_then_same_artifact_needs_new_decision (test_review.Check.test_conflict_then_same_artifact_needs_new_decision) ... ok
+test_idempotent_observation_preserves_review (test_review.Check.test_idempotent_observation_preserves_review) ... ok
+test_late_observation_cannot_restore_revoked_evidence (test_review.Check.test_late_observation_cannot_restore_revoked_evidence) ... ok
+test_lost_response_and_cold_retry (test_review.Check.test_lost_response_and_cold_retry) ... ok
+test_reauthorization_does_not_reveal_old_decision (test_review.Check.test_reauthorization_does_not_reveal_old_decision) ... ok
+test_same_operation_opposite_decision (test_review.Check.test_same_operation_opposite_decision) ... ok
+test_same_path_new_artifact_ignores_old_review (test_review.Check.test_same_path_new_artifact_ignores_old_review) ... ok
+test_source_sequence_collision_does_not_replace_current_evidence (test_review.Check.test_source_sequence_collision_does_not_replace_current_evidence) ... ok
+test_two_devices_race_opposite_decisions (test_review.Check.test_two_devices_race_opposite_decisions) ... ok
+test_write_failure_rolls_back (test_review.Check.test_write_failure_rolls_back) ... ok
+test_wrong_task_or_grant_is_not_disclosed (test_review.Check.test_wrong_task_or_grant_is_not_disclosed) ... ok
+test_invalid_body_has_no_effect (test_board.BoardTest.test_invalid_body_has_no_effect) ... ok
+test_late_save_cannot_claim_it_wrote_a_new_epoch (test_board.BoardTest.test_late_save_cannot_claim_it_wrote_a_new_epoch) ... ok
+test_old_epoch_requires_fresh_read (test_board.BoardTest.test_old_epoch_requires_fresh_read) ... ok
+test_original_operation_repeats_after_app_restart (test_board.BoardTest.test_original_operation_repeats_after_app_restart) ... ok
+test_parallel_endpoints_share_first_decision (test_board.BoardTest.test_parallel_endpoints_share_first_decision) ... ok
+test_pending_evidence_neither_reopens_old_form_nor_leaks_verdict (test_board.BoardTest.test_pending_evidence_neither_reopens_old_form_nor_leaks_verdict) ... ok
+test_revoke_hides_decisions_and_identity (test_board.BoardTest.test_revoke_hides_decisions_and_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.026s
+
+OK
