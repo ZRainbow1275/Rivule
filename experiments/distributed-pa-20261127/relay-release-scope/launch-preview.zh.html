@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f5ef">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Rivule · 让进展汇到一起</title>
+<style>
+:root{color-scheme:light;--paper:#f7f5ef;--ink:#183b3f;--body:#46554f;--line:#d9dfd5;--warm:#834d32}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,sans-serif}main{width:min(1120px,100% - 36px);margin:auto;padding:clamp(18px,5vw,70px) 0}
+nav{display:flex;justify-content:space-between;align-items:center;padding-bottom:clamp(32px,7vw,78px)}.brand{font:700 27px Georgia,serif;letter-spacing:-.03em}.badge,.eyebrow{font-size:.77rem;letter-spacing:.11em;text-transform:uppercase;color:var(--warm);font-weight:700}
+.hero{max-width:680px;margin:0 auto 26px;text-align:center}h1{font-size:clamp(2.1rem,7vw,4.6rem);letter-spacing:-.055em;margin:.12em 0;line-height:1.1}p{margin:.4em 0;color:var(--body)}
+.route{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:.87rem;padding:14px 0 28px}.route span{border:1px solid var(--line);border-radius:999px;padding:3px 14px}
+.channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:850px;margin:auto}
+article{min-width:0;border:1px solid var(--line);border-radius:18px;background:#fdfdf8;padding:clamp(15px,3vw,28px);box-shadow:0 12px 44px #183b3f0e}
+header{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:15px}h2,h3{margin:0;line-height:1.35}h2{font-size:1.05rem}.stamp{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#e1ece6;font-weight:700}
+article small{display:block;color:var(--warm);font-weight:700;font-size:.76rem}h3{font-size:clamp(1.05rem,3.1vw,1.44rem);color:var(--ink);overflow-wrap:anywhere}.bubble,.embed{padding:13px 16px;background:#eef4ed;border-radius:12px}.embed{border-radius:2px 10px 10px 2px;border-left:3px solid #527874;background:#edf1f7}
+details{max-width:850px;margin:25px auto 0;padding:15px 0 0;border-top:1px solid var(--line);color:var(--body)}summary{cursor:pointer;font-weight:650;color:var(--ink)}details dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:.92rem}dt,dd{margin:0}dt{font-weight:650}
+@media(max-width:620px){.channels{grid-template-columns:1fr}.hero{text-align:left}.route{justify-content:flex-start}main{width:calc(100% - 32px)}}@media(prefers-contrast:more){article{border:2px solid var(--ink)}}
+</style>
+</head>
+<body><main>
+<nav aria-label="产品标识"><span class="brand">rivule.</span><span class="badge">通知演示</span></nav>
+<section class="hero" aria-labelledby="lead"><span class="eyebrow">MANY STREAMS, ONE VIEW</span><h1 id="lead">让进展汇到一起。</h1>
+<p>助手各自推进。你在 QQ 或 Discord，都能看到同一条进展从哪儿来。</p></section>
+<div class="route" aria-label="Zot 上报，Rivule 汇集，QQ 与 Discord 显示"><span>Zot · 任务更新</span><b aria-hidden="true">→</b><span>Rivule</span><b aria-hidden="true">→</b><span>QQ / Discord</span></div>
+<section class="channels" aria-label="同一条通知的两种呈现">
+<article aria-labelledby="q"><header><span class="stamp" aria-hidden="true">Q</span><h2 id="q">QQ</h2></header><div class="bubble"><small>Zot · 余色地牢</small><h3>第三章换弹</h3><p>有新进展 · 过门时继续手动换弹</p></div></article>
+<article aria-labelledby="d"><header><span class="stamp" aria-hidden="true">D</span><h2 id="d">Discord</h2></header><div class="embed"><small>Zot · 余色地牢</small><h3>第三章换弹</h3><p>有新进展 · 过门时继续手动换弹</p></div></article>
+</section>
+<details><summary>这条消息有哪些可核对的状态？</summary><dl><dt>发送回执</dt><dd>通知服务收下本次发送。</dd><dt>接收页实见</dt><dd>在自己的聊天里看到这条消息。</dd><dt>查看原单</dt><dd>来源明确允许读取时，才显示这个入口。</dd></dl></details>
+</main></body></html>
