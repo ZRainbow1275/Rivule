@@ -16,6 +16,11 @@ function presentCommand(original, observation) {
     return show("没有对上原指令", "verify_original");
   }
   const r = observation.receipt;
+  const ack = observation.confirmedAck;
+  const matchesReport = ack?.command_id === original.id && ack?.source === original.source &&
+    ack?.context === original.context && ack?.outcome === r.state &&
+    ack?.basis === "source_report_only" && ack?.verified === true;
+  const reported = r.execution_confirmed_by === "source_report_only" || matchesReport;
   switch (r.state) {
     case "pending":
       return show("已入队，待助手领取");
@@ -27,18 +32,17 @@ function presentCommand(original, observation) {
         ? show("原领取超时，结果待核对", "verify_original")
         : show("助手已领取，等待回报");
     case "unknown":
-      return show("结果待核对", "verify_original");
+      // A lapsed claim has no ACK and can still receive its first report.
+      // A stored source report of unknown already concluded the ACK path.
+      return reported
+        ? show("助手报告结果未确认", "inspect_original_evidence", {basis: "source_report_only", artifactVerified: false})
+        : show("结果待核对", "verify_original");
     case "expired":
       return show("已到期，本次未领取", "verify_original");
     case "completed":
     case "rejected": {
       // Duplicate/replayed state may omit attribution; only a verified
       // previously stored acknowledgment may supply it.
-      const ack = observation.confirmedAck;
-      const reported = r.execution_confirmed_by === "source_report_only" ||
-        (ack?.command_id === original.id && ack?.source === original.source &&
-         ack?.context === original.context && ack?.outcome === r.state &&
-         ack?.basis === "source_report_only" && ack?.verified === true);
       if (!reported) return show("需核对助手回报", "verify_original");
       return show(r.state === "completed" ? "助手报告已完成" : "助手报告已拒绝",
         "inspect_result", {basis: "source_report_only", artifactVerified: false});
