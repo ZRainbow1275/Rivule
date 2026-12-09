@@ -14,7 +14,7 @@ nav{display:flex;justify-content:space-between;align-items:center;padding-bottom
 .channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:850px;margin:auto}
 article{min-width:0;border:1px solid var(--line);border-radius:18px;background:#fdfdf8;padding:clamp(15px,3vw,28px);box-shadow:0 12px 44px #183b3f0e}
 header{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:15px}h2,h3{margin:0;line-height:1.35}h2{font-size:1.05rem}.stamp{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#e1ece6;font-weight:700}
-article small{display:block;color:var(--warm);font-weight:700;font-size:.76rem}h3{font-size:clamp(1.05rem,3.1vw,1.44rem);color:var(--ink);overflow-wrap:anywhere}.bubble,.embed{padding:13px 16px;background:#eef4ed;border-radius:12px}.embed{border-radius:2px 10px 10px 2px;border-left:3px solid #527874;background:#edf1f7}
+article small{display:block;color:var(--warm);font-weight:700;font-size:.76rem}h3{font-size:clamp(1.05rem,3.1vw,1.44rem);color:var(--ink);overflow-wrap:anywhere}.plain,.embed{padding:13px 16px;background:#eef4ed;border-radius:12px}.plain{margin:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.embed{border-radius:2px 10px 10px 2px;border-left:3px solid #527874;background:#edf1f7}
 details{max-width:850px;margin:25px auto 0;padding:15px 0 0;border-top:1px solid var(--line);color:var(--body)}summary{cursor:pointer;font-weight:650;color:var(--ink)}details dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:.92rem}dt,dd{margin:0}dt{font-weight:650}
 @media(max-width:620px){.channels{grid-template-columns:1fr}.hero{text-align:left}.route{justify-content:flex-start}main{width:calc(100% - 32px)}}@media(prefers-contrast:more){article{border:2px solid var(--ink)}}
 </style>
@@ -25,7 +25,8 @@ details{max-width:850px;margin:25px auto 0;padding:15px 0 0;border-top:1px solid
 <p>助手各自推进。你在 QQ 或 Discord，都能看到同一条进展从哪儿来。</p></section>
 <div class="route" aria-label="Zot 上报，Rivule 汇集，QQ 与 Discord 显示"><span>Zot · 任务更新</span><b aria-hidden="true">→</b><span>Rivule</span><b aria-hidden="true">→</b><span>QQ / Discord</span></div>
 <section class="channels" aria-label="同一条通知的两种呈现">
-<article aria-labelledby="q"><header><span class="stamp" aria-hidden="true">Q</span><h2 id="q">QQ</h2></header><div class="bubble"><small>Zot · 余色地牢</small><h3>第三章换弹</h3><p>有新进展 · 过门时继续手动换弹</p></div></article>
+<article aria-labelledby="q"><header><h2 id="q">QQ</h2></header><p class="plain"><span aria-hidden="true">🐧 </span>QQ · Zot｜余色地牢｜第三章换弹
+有新进展：过门时继续手动换弹</p></article>
 <article aria-labelledby="d"><header><span class="stamp" aria-hidden="true">D</span><h2 id="d">Discord</h2></header><div class="embed"><small>Zot · 余色地牢</small><h3>第三章换弹</h3><p>有新进展 · 过门时继续手动换弹</p></div></article>
 </section>
 <details><summary>这条消息有哪些可核对的状态？</summary><dl><dt>发送回执</dt><dd>通知服务收下本次发送。</dd><dt>接收页实见</dt><dd>在自己的聊天里看到这条消息。</dd><dt>查看原单</dt><dd>来源明确允许读取时，才显示这个入口。</dd></dl></details>
