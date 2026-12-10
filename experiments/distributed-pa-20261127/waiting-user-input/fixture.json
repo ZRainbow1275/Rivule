@@ -1,0 +1,20 @@
+{
+  "is_completion": true,
+  "content": [
+    {
+      "type": "asynchronize",
+      "name": "异步执行",
+      "text": {
+        "event": [
+          {"type":"message","name":"城市收集","text":{"info":"请补充要查天气的城市。"}},
+          {"type":"interrupt","name":"城市收集","text":{"id":"c0000000-0000-4000-8000-000000000001","type":"chat"}}
+        ],
+        "node_results": [
+          {"node_template_id":"start","node_status":"success"},
+          {"node_template_id":"chat","node_status":"running"}
+        ]
+      }
+    }
+  ],
+  "event": {"status":"done","error_code":""}
+}
