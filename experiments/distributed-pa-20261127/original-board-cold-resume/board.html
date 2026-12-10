@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivule · 原单看板</title>
+<style>
+*{{box-sizing:border-box}}[hidden]{{display:none!important}}
+:root{{font-family:system-ui,sans-serif;color:#192f32;background:#eef3ef;line-height:1.48}}
+body{{margin:0}}header{{background:#102e32;color:#f2f8f3;padding:18px max(18px,calc((100% - 690px)/2));font-weight:700}}
+header small{{margin-left:16px;font-size:13px;letter-spacing:.12em;color:#b8d4ca;font-weight:400}}
+main{{max-width:726px;padding:20px 18px 40px;margin:auto}}nav{{display:flex;gap:16px;align-items:center;font-size:14px}}a{{color:#19594d;text-underline-offset:3px}}nav strong{{margin-right:auto}}
+h1{{font-size:clamp(25px,4vw,36px);margin:.7em 0 .2em}}.ref{{color:#4b6764;margin:0 0 18px}}
+article{{border:1px solid #c7d8ce;border-radius:18px;background:#fffefa;padding:clamp(16px,4vw,26px)}}
+.head{{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}}h2{{margin:0;font-size:16px}}
+.badge{{background:#e4ede5;color:#20473f;border-radius:24px;padding:5px 12px;font-weight:700;font-size:14px}}
+[data-status=waiting] .badge{{background:#ffefcb;color:#684300}}
+[data-status=conflict] .badge,[data-state=returned] .badge{{background:#f7e7db;color:#783823}}
+dl{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0}}
+dl div{{border-top:1px solid #d5e0d8;padding-top:12px}}dt{{font-size:13px;color:#546e69}}dd{{margin:3px 0 0;font-size:15px;font-weight:650}}
+.msg{{background:#edf4f0;border-left:3px solid #227962;padding:9px 12px}}
+.actions{{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}}
+button,.refresh{{font-family:inherit;min-height:44px;font-size:15px;display:inline-flex;align-items:center;border-radius:9px;padding:8px 13px}}
+button{{background:#0b5b4a;color:white;border:1px solid #0b5b4a;cursor:pointer}}
+button.alt{{background:#fffefa;color:#293d3a;border-color:#a9bdb2}}:focus-visible{{outline:3px solid #ab6509;outline-offset:3px}}
+</style></head>
+<body><header>Rivule <small>离线验收台架</small></header><main>
+<nav aria-label="演示设备"><strong>{place}</strong><a href="/a" target="_blank" rel="noopener">打开设备 A</a><a href="/b" target="_blank" rel="noopener">打开设备 B</a></nav>
+<h1>原单看板</h1><p class="ref">{ref}</p>
+<article data-state="{state}" data-status="{status_style}"><div class="head"><h2>当前状态</h2><span class="badge">{phase}</span></div>
+<dl><div><dt>原单执行</dt><dd>{run_state}</dd></div><div><dt>核验产物</dt><dd>{evidence}</dd></div><div><dt>交付</dt><dd>{delivery}</dd></div></dl>
+<p role="status" class="msg" {hide_notice}>{hint}</p>
+{form}<a class="refresh" href="{src}">刷新原单</a>
+</article></main></body></html>
