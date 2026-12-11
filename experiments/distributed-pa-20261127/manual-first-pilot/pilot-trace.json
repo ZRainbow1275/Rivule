@@ -1,0 +1,122 @@
+[
+  {
+    "stage": "选定各自的合成记录",
+    "result": "两边待人工核对",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "所选记录待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "所选记录待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "核对时少了产物",
+    "result": "recorded",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "部分字段待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "所选记录待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "较早完整结果姗姗来迟",
+    "result": "superseded",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "部分字段待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "所选记录待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "小豆登记本人提供的交接标记",
+    "result": "recorded",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "部分字段待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "人工交接已登记",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "新一次三项核对俱全",
+    "result": "recorded",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "原号、状态和产物已人工对照",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "人工交接已登记",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "收回本次选择",
+    "result": "百炼卡隐藏",
+    "bailian": null,
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "人工交接已登记",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  },
+  {
+    "stage": "另选一条记录",
+    "result": "不继承原有人工结果",
+    "bailian": {
+      "source": "百炼 · 北京",
+      "method": "有原单查询；单任务授权待核验",
+      "manual": "所选记录待人工核对",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    },
+    "xiaodou": {
+      "source": "小豆",
+      "method": "只读原单接口未核实",
+      "manual": "人工交接已登记",
+      "automatic": "自动回读未实测",
+      "review": "人工验收未作出"
+    }
+  }
+]
