@@ -1,0 +1,11 @@
+{
+  "id": "doubao-plugin-remote",
+  "name": "豆包应用插件：远程任务",
+  "region": "CN",
+  "mode": "developer-owned-progress-sync",
+  "status": "offline-contract-only",
+  "user_trigger_required": true,
+  "original_task_lookup": "unavailable-on-this-surface",
+  "separate_from": ["xiaodou"],
+  "docs": "https://open.doubao.com/apps-plugin/docs/backend-development/multi-task"
+}
