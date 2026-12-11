@@ -1,0 +1,23 @@
+{
+  "conversation_id": "synthetic-conversation",
+  "message_id": "synthetic-message",
+  "trace_id": "synthetic-trace",
+  "user_id": "synthetic-provider-user",
+  "is_completion": true,
+  "role": "tool",
+  "content": [{
+    "type": "asynchronize",
+    "name": "异步执行",
+    "text": {
+      "event": [
+        {"type": "message", "name": "收集城市信息", "text": {"info": "请补城市"}},
+        {"type": "interrupt", "name": "收集城市信息", "text": {"id": "c0000000-0000-4000-8000-000000000012", "type": "chat"}}
+      ],
+      "node_results": [
+        {"node_template_id": "start", "node_name": "开始", "node_status": "success"},
+        {"node_template_id": "chat", "node_name": "收集城市信息", "node_status": "running"}
+      ]
+    },
+    "event": {"id": "synthetic-event", "status": "done", "error_code": "", "error_code_int": 0, "error_message": ""}
+  }]
+}
